@@ -9,6 +9,20 @@ History prior to 0.6.0 is preserved in Korean.
 ## [Unreleased]
 
 ### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [2.1.0] - 2026-12-09
+
+### Added
 - The goal-state helper's `verify` takes `expect:"fail"` for a goal-scope run that is meant to fail, such as a new check shown failing on its violation. The run returns `expectationMet`, true only for a non-zero exit that was not a timeout, a signal, or a runner error, and `complete` refuses the goal while such a run on the fingerprint missed its expectation or the goal has no passing check. The final scope and schema v2 ledgers refuse it, and final `reuse` refuses a command that failed as expected on the fingerprint, because its result then depends on state the fingerprint does not cover. Before, a failing run recorded on the final fingerprint blocked `complete` for good, so a check whose inputs sit outside the fingerprint could only show its failure through a wrapper that exited 0. A ledger that uses the flag is read by an older helper as a failed proof, which refuses completion rather than passing it.
 
 ### Changed
@@ -928,7 +942,8 @@ History prior to 0.6.0 is preserved in Korean.
 
 > 앞으로 모든 기능 추가/변경 시 이 파일에 항목을 추가합니다.
 
-[Unreleased]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v1.3.0...v1.4.0
