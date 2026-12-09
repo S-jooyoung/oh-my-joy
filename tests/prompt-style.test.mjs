@@ -112,7 +112,7 @@ const BODY_BUDGET_TOKENS = {
   'commands/ralplan.md': 4814,
   'commands/setup.md': 3787,
   'commands/ship.md': 2336,
-  'commands/ultragoal.md': 5344,
+  'commands/ultragoal.md': 5704,
   'commands/verify.md': 3292,
   'agents/critic.md': 3225,
   'agents/design-qa.md': 518,
@@ -125,7 +125,7 @@ const BODY_BUDGET_TOKENS = {
   'skills/ralplan/SKILL.md': 1930,
   'skills/setup/SKILL.md': 898,
   'skills/ship/SKILL.md': 569,
-  'skills/ultragoal/SKILL.md': 2654,
+  'skills/ultragoal/SKILL.md': 2808,
   'skills/verify/SKILL.md': 1195,
 };
 

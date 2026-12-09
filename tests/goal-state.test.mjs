@@ -1054,3 +1054,135 @@ describe('goal-state review cap', () => {
     refused(root, status.json.revision, { goalId: 'G1' }, /review has failed three times — block the goal/);
   });
 });
+
+describe('goal-state expected failures', () => {
+  const acceptanceEvidence = [{ criterion: 'first behavior works', evidence: 'the check failed on the violation and the goal check passed' }];
+  const failing = ['node', '-e', 'process.exit(3)'];
+  const passing = ['node', '-e', 'process.exit(0)'];
+
+  function started(root) {
+    const result = run(root, 'start', { expectedRevision: init(root, { second: false }).json.revision, goalId: 'G1' });
+    assert.equal(result.code, 0, result.stderr);
+    return result.json.revision;
+  }
+
+  function verify(root, revision, input) {
+    const result = run(root, 'verify', { expectedRevision: revision, scope: { goalId: 'G1' }, ...input });
+    assert.equal(result.code, 0, result.stderr);
+    return result.json;
+  }
+
+  function reviewAndComplete(root, revision) {
+    const reviewed = run(root, 'review', { expectedRevision: revision, scope: { goalId: 'G1' }, reviewer: 'reviewer', verdict: 'pass', summary: 'Reviewed.' });
+    assert.equal(reviewed.code, 0, reviewed.stderr);
+    return run(root, 'complete', { expectedRevision: reviewed.json.revision, goalId: 'G1', acceptanceEvidence });
+  }
+
+  it('completes a goal whose check failed as expected on the final fingerprint', () => {
+    const root = makeRepo();
+    const red = verify(root, started(root), { argv: failing, expect: 'fail' });
+    assert.equal(red.exitCode, 3);
+    assert.equal(red.expect, 'fail');
+    assert.equal(red.expectationMet, true);
+    const green = verify(root, red.revision, { argv: passing });
+    const completed = reviewAndComplete(root, green.revision);
+    assert.equal(completed.code, 0, completed.stderr);
+    assert.deepEqual(run(root, 'status').json.flakyChecks, []);
+  });
+
+  it('blocks completion when an expected failure exits 0', () => {
+    const root = makeRepo();
+    const red = verify(root, started(root), { argv: passing, expect: 'fail' });
+    assert.equal(red.expectationMet, false);
+    const green = verify(root, red.revision, { argv: ['node', '-e', 'console.log("goal check")'] });
+    const completed = reviewAndComplete(root, green.revision);
+    assert.equal(completed.code, 1);
+    assert.match(completed.stderr, /missing, failed, or stale/);
+  });
+
+  it('does not count a timeout or a runner error as the expected failure', () => {
+    const root = makeRepo();
+    const timedOut = verify(root, started(root), { argv: ['node', '-e', 'setTimeout(() => {}, 5000)'], expect: 'fail', timeoutSeconds: 1 });
+    assert.equal(timedOut.exitCode, 124);
+    assert.equal(timedOut.expectationMet, false);
+    const missing = verify(root, timedOut.revision, { argv: ['omj-command-that-does-not-exist'], expect: 'fail' });
+    assert.notEqual(missing.exitCode, 0);
+    assert.equal(missing.expectationMet, false);
+    const green = verify(root, missing.revision, { argv: passing });
+    const completed = reviewAndComplete(root, green.revision);
+    assert.equal(completed.code, 1);
+    assert.match(completed.stderr, /missing, failed, or stale/);
+  });
+
+  it('does not complete a goal on expected failures alone', () => {
+    const root = makeRepo();
+    const red = verify(root, started(root), { argv: failing, expect: 'fail' });
+    const completed = reviewAndComplete(root, red.revision);
+    assert.equal(completed.code, 1);
+    assert.match(completed.stderr, /missing, failed, or stale/);
+  });
+
+  it('refuses an expected failure for the final scope and an unknown expectation', () => {
+    const root = makeRepo();
+    const revision = passGoal(root, init(root, { second: false }).json.revision, 'G1');
+    for (const input of [
+      { scope: 'final', argv: failing, expect: 'fail' },
+      { scope: 'final', argv: failing, expect: 'fail', reuse: true },
+      { scope: 'final', argv: passing, expect: 'pass' },
+    ]) {
+      const refused = run(root, 'verify', { expectedRevision: revision, ...input });
+      assert.equal(refused.code, 1);
+      assert.match(refused.stderr, /expect/);
+    }
+    assert.equal(run(root, 'status').json.revision, revision, 'a refusal appends nothing');
+  });
+
+  it('does not let an expected failure override an ordinary failure of the same command', () => {
+    const root = makeRepo();
+    let revision = verify(root, started(root), { argv: failing }).revision;
+    const relabeled = verify(root, revision, { argv: failing, expect: 'fail' });
+    assert.equal(relabeled.expectationMet, true);
+    revision = verify(root, relabeled.revision, { argv: passing }).revision;
+    const completed = reviewAndComplete(root, revision);
+    assert.equal(completed.code, 1);
+    assert.match(completed.stderr, /missing, failed, or stale/);
+  });
+
+  it('refuses final reuse of a command that also failed as expected on the fingerprint', () => {
+    const root = makeRepo();
+    const flag = path.join(mkdtempSync(path.join(tmpdir(), 'omj-expect-')), 'flag');
+    roots.push(path.dirname(flag));
+    writeFileSync(flag, 'fail');
+    const argv = ['node', '-e', `process.exit(require('node:fs').readFileSync(${JSON.stringify(flag)}, 'utf8') === 'pass' ? 0 : 1)`];
+    let revision = verify(root, started(root), { argv, expect: 'fail' }).revision;
+    writeFileSync(flag, 'pass');
+    revision = verify(root, revision, { argv }).revision;
+    const completed = reviewAndComplete(root, revision);
+    assert.equal(completed.code, 0, completed.stderr);
+    const reused = run(root, 'verify', { expectedRevision: completed.json.revision, scope: 'final', argv, reuse: true });
+    assert.equal(reused.code, 1);
+    assert.match(reused.stderr, /no stable pass of this command on the current fingerprint/);
+  });
+
+  it('refuses an expected failure on a schema v2 ledger', () => {
+    const root = makeRepo();
+    let result = run(root, 'init', { brief: '# Approved plan\n', goals: goals(false) }, 'demo', V2_SCRIPT);
+    result = run(root, 'start', { expectedRevision: result.json.revision, goalId: 'G1' }, 'demo', V2_SCRIPT);
+    const refused = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv: failing, expect: 'fail' });
+    assert.equal(refused.code, 1);
+    assert.match(refused.stderr, /schema v3/);
+    assert.equal(run(root, 'status').json.revision, result.json.revision, 'a refusal appends nothing');
+  });
+
+  it('keeps an expected failure out of final reuse', () => {
+    const root = makeRepo();
+    let revision = started(root);
+    revision = verify(root, revision, { argv: failing, expect: 'fail' }).revision;
+    revision = verify(root, revision, { argv: passing }).revision;
+    const completed = reviewAndComplete(root, revision);
+    assert.equal(completed.code, 0, completed.stderr);
+    const reused = run(root, 'verify', { expectedRevision: completed.json.revision, scope: 'final', argv: failing, reuse: true });
+    assert.equal(reused.code, 1);
+    assert.match(reused.stderr, /no stable pass of this command on the current fingerprint/);
+  });
+});

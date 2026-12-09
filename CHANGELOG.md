@@ -9,14 +9,17 @@ History prior to 0.6.0 is preserved in Korean.
 ## [Unreleased]
 
 ### Added
+- The goal-state helper's `verify` takes `expect:"fail"` for a goal-scope run that is meant to fail, such as a new check shown failing on its violation. The run returns `expectationMet`, true only for a non-zero exit that was not a timeout, a signal, or a runner error, and `complete` refuses the goal while such a run on the fingerprint missed its expectation or the goal has no passing check. The final scope and schema v2 ledgers refuse it, and final `reuse` refuses a command that failed as expected on the fingerprint, because its result then depends on state the fingerprint does not cover. Before, a failing run recorded on the final fingerprint blocked `complete` for good, so a check whose inputs sit outside the fingerprint could only show its failure through a wrapper that exited 0. A ledger that uses the flag is read by an older helper as a failed proof, which refuses completion rather than passing it.
 
 ### Changed
+- Body budget: the `commands/ultragoal.md` ceiling rises from 5,344 to 5,704 estimated tokens and the `skills/ultragoal/SKILL.md` ceiling from 2,654 to 2,808, the measured size plus 5% after the `expect:"fail"` protocol and defect-reproduction sentences; both bodies were already within 1% of their old ceilings.
 
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+- `docs/CROSS-HOST.md` closes the reviewer's standard input in the `codex exec` call (`< /dev/null`). With stdin left open, a background call printed `Reading additional input from stdin...` and waited there instead of reviewing; one review sat for 46 minutes before anyone noticed.
 
 ### Security
 

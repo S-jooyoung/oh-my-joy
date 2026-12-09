@@ -248,6 +248,7 @@ export function deriveState(events) {
       if (proof.scope !== 'final' && !state.goals.some((item) => item.id === proof.scope)) fail(`proof at seq ${event.seq} has unknown scope`);
       if (proof.scope === 'final' ? state.goals.some((item) => item.status !== 'complete') : state.goals.find((item) => item.id === proof.scope).status !== 'active') fail(`proof at seq ${event.seq} is out of sequence`);
       if (proof.kind === 'command' && (!Array.isArray(proof.argv) || !Number.isInteger(proof.exitCode) || typeof proof.stable !== 'boolean')) fail(`invalid command proof at seq ${event.seq}`);
+      if (proof.expect !== undefined && (proof.expect !== 'fail' || proof.kind !== 'command' || proof.scope === 'final' || typeof proof.expectationMet !== 'boolean')) fail(`invalid expected-failure proof at seq ${event.seq}`);
       state.proofs.push(proof);
     } else if (event.type === 'review_recorded') {
       const review = event.review;
@@ -460,21 +461,26 @@ function crossReviewSatisfied(cross, review, hasOutput) {
 const latestReview = (state, scope, fingerprint) =>
   [...state.reviews].reverse().find((review) => review.scope === scope && review.fingerprint === fingerprint);
 
+// An expected failure (`expect:"fail"`) is satisfied only by a real non-zero exit; a goal still needs one passing check.
+const commandKey = (proof) => canonical({ argv: proof.argv, cwd: proof.cwd, ...(proof.expect ? { expect: proof.expect } : {}) });
+const proofSatisfied = (proof) => proof.stable && (proof.expect === 'fail' ? proof.expectationMet === true : proof.exitCode === 0);
+
 function eligibleProof(state, scope, fingerprint, kind) {
   const matching = state.proofs.filter((proof) => proof.scope === scope && proof.fingerprint === fingerprint && proof.kind === kind);
   if (kind === 'report') return matching.at(-1) ?? null;
-  if (matching.length === 0) return null;
+  const passes = matching.filter((proof) => proof.expect === undefined);
+  if (passes.length === 0) return null;
   const latestByCommand = new Map();
-  for (const proof of matching) latestByCommand.set(canonical({ argv: proof.argv, cwd: proof.cwd }), proof);
-  if ([...latestByCommand.values()].some((proof) => proof.exitCode !== 0 || !proof.stable)) return null;
-  return matching.at(-1);
+  for (const proof of matching) latestByCommand.set(commandKey(proof), proof);
+  if ([...latestByCommand.values()].some((proof) => !proofSatisfied(proof))) return null;
+  return passes.at(-1);
 }
 
 function flakyChecks(state) {
   const groups = new Map();
   for (const proof of state.proofs.filter((item) => item.kind === 'command')) {
-    const key = canonical({ scope: proof.scope, argv: proof.argv, cwd: proof.cwd, fingerprint: proof.fingerprint });
-    const group = groups.get(key) ?? { scope: proof.scope, argv: proof.argv, cwd: proof.cwd, fingerprint: proof.fingerprint, exitCodes: [] };
+    const key = canonical({ scope: proof.scope, command: commandKey(proof), fingerprint: proof.fingerprint });
+    const group = groups.get(key) ?? { scope: proof.scope, argv: proof.argv, cwd: proof.cwd, ...(proof.expect ? { expect: proof.expect } : {}), fingerprint: proof.fingerprint, exitCodes: [] };
     group.exitCodes.push(proof.exitCode);
     groups.set(key, group);
   }
@@ -718,24 +724,31 @@ function mutate(slug, verb, input) {
     validateArgv(input.argv);
     const timeoutSeconds = optionalTimeout(input.timeoutSeconds);
     if (input.reuse != null && typeof input.reuse !== 'boolean') fail('reuse must be a boolean');
+    if (input.expect !== undefined && input.expect !== 'fail') fail('expect must be "fail" when given');
+    if (input.expect === 'fail' && scope === 'final') fail('expect:"fail" is only valid for a goal scope; final proof must pass');
+    if (input.expect === 'fail' && state.schemaVersion < 3) fail('expect:"fail" requires a schema v3 ledger');
     if (input.reuse === true) return reuseProof(slug, state, scope, input);
     const before = workspaceFingerprint();
     const run = runCommand(input.argv, input.cwd, { timeoutSeconds });
     const after = workspaceFingerprint();
+    // A timeout, a signal, or a runner error is not the check failing on its violation.
+    const expected = input.expect === 'fail'
+      ? { expect: 'fail', expectationMet: run.exitCode !== 0 && !run.timedOut && !run.error && run.signal == null }
+      : {};
     const data = {
       schemaVersion: state.schemaVersion,
-      kind: 'command', scope, argv: input.argv, cwd: input.cwd ?? '.', exitCode: run.exitCode,
+      kind: 'command', scope, argv: input.argv, cwd: input.cwd ?? '.', exitCode: run.exitCode, ...expected,
       signal: run.signal, timedOut: run.timedOut, ...(run.error ? { error: run.error } : {}), stdout: run.stdout, stderr: run.stderr,
       fingerprintBefore: before.sha256, fingerprint: after.sha256, headSha: after.headSha, createdAt: new Date().toISOString(),
     };
     const file = artifact(slug, 'verification', data);
     const proof = {
       kind: 'command', scope, argv: input.argv, cwd: input.cwd ?? '.', artifact: file.path, artifactHash: file.hash,
-      exitCode: run.exitCode, stable: before.sha256 === after.sha256, fingerprint: after.sha256, headSha: after.headSha,
+      exitCode: run.exitCode, ...expected, stable: before.sha256 === after.sha256, fingerprint: after.sha256, headSha: after.headSha,
     };
     const next = append(slug, state, { type: 'proof_recorded', proof }).state;
     return ok({
-      artifact: file.path, exitCode: run.exitCode, stable: proof.stable, timedOut: run.timedOut, revision: next.revision, fingerprint: after.sha256, reused: false,
+      artifact: file.path, exitCode: run.exitCode, ...expected, stable: proof.stable, timedOut: run.timedOut, revision: next.revision, fingerprint: after.sha256, reused: false,
       excerpt: { stdout: outputExcerpt(run.stdout), stderr: outputExcerpt(run.stderr) }, ...(run.error ? { error: run.error.slice(0, 500) } : {}),
     });
   }

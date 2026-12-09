@@ -43,12 +43,14 @@ Work continues on one host when the other is out of quota or not installed, and 
 ```sh
 # author is Claude — reviewer is Codex
 codex exec --sandbox read-only --skip-git-repo-check \
-  -o .omj/goals/<slug>/reviews/<goalId|final>-pass<n>.out.md "<prompt>"
+  -o .omj/goals/<slug>/reviews/<goalId|final>-pass<n>.out.md "<prompt>" < /dev/null
 
 # author is Codex — reviewer is Claude
 claude -p --agent oh-my-joy:critic "<prompt>" \
   > .omj/goals/<slug>/reviews/<goalId|final>-pass<n>.out.md
 ```
+
+Close the reviewer's standard input (`< /dev/null`): `codex exec` reads more prompt from an open stdin, so a background call whose stdin stays open prints `Reading additional input from stdin...` and waits there instead of reviewing. A started call logs its `session id:` line within seconds; check for it before waiting on the output file.
 
 The prompt carries what the in-session reviewer gets and nothing more: the absolute path of the critic contract (`agents/critic.md` in the installed plugin), the mode, the paths of `brief.md`, the `.files` list and the `.diff`, the goal under review, and on a repeat pass the path of the previous output plus the delta. It does not say what to leave unflagged, cap a severity, or argue for the plan. The author does not edit the output file.
 
