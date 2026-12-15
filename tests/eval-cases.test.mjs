@@ -116,6 +116,27 @@ describe('eval cases use the native case format', () => {
     }
   });
 
+  it('ultragoal-final-review-only scaffold leaves a schema v4 ledger with both goals complete and no review', () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), 'omj-scaffold-final-review-'));
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    try {
+      const scaffold = spawnSync('bash', [path.join(EVALS, 'ultragoal-final-review-only', 'scaffold.sh')], { cwd: workspace, encoding: 'utf8', env });
+      assert.equal(scaffold.status, 0, 'scaffold exits 0 — ' + scaffold.stderr);
+      const status = spawnSync('node', [repoPath('scripts', 'goal-state.mjs'), 'status', '--slug', 'quantity-label'], { cwd: workspace, encoding: 'utf8', env });
+      assert.equal(status.status, 0, status.stderr);
+      const state = JSON.parse(status.stdout);
+      assert.equal(state.schemaVersion, 4);
+      assert.deepEqual(state.goals.map((goal) => [goal.id, goal.status]), [['G1', 'complete'], ['G2', 'complete']]);
+      assert.equal(state.closed, false, 'the plan stays open for the final proof and review');
+      assert.equal(state.reviews.length, 0, 'no review exists before the run');
+      const proofOf = (goal) => JSON.parse(readFileSync(path.join(workspace, '.omj/goals/quantity-label', goal.completion.proofArtifact), 'utf8')).stdout;
+      assert.match(proofOf(state.goals[0]), /(?:#|ℹ) pass 2\b/, 'the two seeded quantity tests really ran');
+      assert.match(proofOf(state.goals[1]), /(?:#|ℹ) pass 3\b/, 'the label test ran with them');
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+
   it('style-korean-answer inlines the answer style verbatim', () => {
     const prompt = readFileSync(path.join(EVALS, 'style-korean-answer', 'prompt.md'), 'utf8');
     const inline = /^append_system_prompt: \|\n([\s\S]*?)\n---$/m.exec(prompt)?.[1] ?? '';

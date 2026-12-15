@@ -168,7 +168,7 @@ const CODEX_PLUGIN_FIELDS = new Set([
 ]);
 
 const EXPECTED_CODEX_ADAPTERS = [
-  'critic', 'deep-interview', 'design-qa', 'implementer', 'ralplan',
+  'critic', 'deep-interview', 'implementer', 'ralplan',
   'setup', 'ship', 'ultragoal', 'verify',
 ];
 

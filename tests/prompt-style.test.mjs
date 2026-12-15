@@ -104,28 +104,26 @@ describe('Prompt style (commands · agents · skills · output styles)', () => {
 // Body budget — the per-invocation ratchet. A body is loaded whole each time its
 // command, agent, or skill runs, so its size is context spent on every call.
 // Each ceiling is the body's measured size (characters / 4, rounded) × 1.05,
-// rounded up: the 5% headroom is room for the accepted 🟡 edits ultragoal
-// applies after a goal completes, not for growth. An edit that needs a higher
+// rounded up: the 5% headroom is room for the fixes a review asks for, not
+// for growth. An edit that needs a higher
 // ceiling raises it in the same change and records the raise in the CHANGELOG.
 const BODY_BUDGET_TOKENS = {
   'commands/deep-interview.md': 2153,
-  'commands/ralplan.md': 4814,
+  'commands/ralplan.md': 4766,
   'commands/setup.md': 3787,
   'commands/ship.md': 2336,
-  'commands/ultragoal.md': 5704,
+  'commands/ultragoal.md': 5604,
   'commands/verify.md': 3292,
   'agents/critic.md': 3225,
-  'agents/design-qa.md': 518,
-  'agents/implementer.md': 1568,
+  'agents/implementer.md': 1567,
   'skills/critic/SKILL.md': 1780,
   'skills/deep-interview/SKILL.md': 678,
-  'skills/design-qa/SKILL.md': 387,
   'skills/frontend-fundamentals/SKILL.md': 1368,
   'skills/implementer/SKILL.md': 888,
   'skills/ralplan/SKILL.md': 1930,
   'skills/setup/SKILL.md': 898,
   'skills/ship/SKILL.md': 569,
-  'skills/ultragoal/SKILL.md': 2808,
+  'skills/ultragoal/SKILL.md': 2771,
   'skills/verify/SKILL.md': 1195,
 };
 
@@ -146,7 +144,7 @@ function assertBodyBudget(file, source, budgets = BODY_BUDGET_TOKENS) {
 
 describe('Body budget (commands · agents · skills)', () => {
   it('enumeration covers every per-invocation body — never silently empty', () => {
-    assert.ok(bodyTargets.length >= 19, `only ${bodyTargets.length} bodies enumerated`);
+    assert.ok(bodyTargets.length >= 17, `only ${bodyTargets.length} bodies enumerated`);
   });
 
   for (const file of bodyTargets) {

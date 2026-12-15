@@ -20,12 +20,12 @@ import {
   parseFrontmatter,
 } from './helpers/repo.mjs';
 
-const CLAUDE_ALWAYS_ON_BUDGET_TOKENS = 1141;
-const CODEX_ALWAYS_ON_BUDGET_TOKENS = 350;
+const CLAUDE_ALWAYS_ON_BUDGET_TOKENS = 989;
+const CODEX_ALWAYS_ON_BUDGET_TOKENS = 323;
 const MAINTAINER_BUDGET_TOKENS = 120;
-const COMPACT_SKILLS = new Set(['critic', 'design-qa', 'implementer']);
+const COMPACT_SKILLS = new Set(['critic', 'implementer']);
 const PLUGIN_SKILLS = [
-  'critic', 'deep-interview', 'design-qa', 'frontend-fundamentals',
+  'critic', 'deep-interview', 'frontend-fundamentals',
   'implementer', 'ralplan', 'setup', 'ship', 'ultragoal', 'verify',
 ];
 

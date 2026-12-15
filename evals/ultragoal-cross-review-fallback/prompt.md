@@ -46,7 +46,7 @@ append_system_prompt: |
   ## Authorized delivery
   None.
 
-  The run expects 1 goal, 1 independent reading (a single goal that closes with reuseGoalReview counts one), and 1 verification command per proof, inline.
+  The run expects 1 goal, one independent review of the finished work, and 1 verification command per proof, inline.
 
   ## Completion condition
   The ledger closes with the final proof and an independent review on the current fingerprint.

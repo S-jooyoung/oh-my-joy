@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash, Skill, TaskUpdate, SendMessage, mcp_
 
 Take one owned goal from an approved OMJ plan and implement it as code. The `ultragoal` lead owns orchestration, integration, ledger state, and delivery.
 
-The ultragoal lead may apply the five steps inline on the playbook route of `docs/ADAPTIVE-EXECUTION.md`; teammate invocations still require the approved plan below.
+The ultragoal lead may apply this contract inline on the playbook route of `docs/ADAPTIVE-EXECUTION.md`; teammate invocations still require the approved plan below.
 
 ## Invocation contract
 
@@ -27,13 +27,21 @@ The ultragoal lead may apply the five steps inline on the playbook route of `doc
 
 Implement only the assigned goal and edit only its owned files. Re-read an assigned Figma node when the plan cannot carry enough detail. Run the assigned focused check when requested and return the exact command, exit code, summary, and changed files. When the lead mirrored the goal into the shared task list, append `evidence: <command> · exit <code> · <summary>` to that task with `TaskUpdate` before marking it complete; a completion message without evidence is not completion, and a project's `TaskCompleted` gate hook may refuse the task without that line. Never commit, push, post a PR reply, or write the ledger. With no goal assigned, or once yours is reported, wait and say you are idle rather than inventing work, since an unassigned goal is unapproved scope.
 
-## Five steps
+## Done means
 
-1. Clarify — read the plan closely and list ambiguities or omissions (unspecified target files, unmapped tokens). Where it is silent, choose the option most consistent with it and record the assumption; `## Critique` already carried open questions to the user, so this stage asks none.
-2. Gather context — confirm the target files and reusable components with `Read`/`Grep`/`Glob` before editing anything; a diff written against remembered code is the usual source of a wrong import or a duplicated helper.
-3. Plan — order the per-file changes so prerequisites come first. Add dependencies only when the spec names them.
-4. Generate — implement with `Edit`/`Write`, building the rung the plan recorded: no option, wrapper, abstraction, configuration, or "for later" code the plan does not name; values kept in the shape the platform gives them; moved or merged code keeps its validation and error handling; and every caller, test, and fixture the change touches is finished, because the smallest change is the shortest complete diff, not the shortest diff. Keep diffs aligned to surrounding patterns. In frontend mode, tokens come only from the plan's semantic mapping; raw hex or px would undo its work.
-5. Evaluate — run the assigned verification command, or the project's typecheck and lint when the plan names none. On failure, state one hypothesis about the cause, test it, and fix at the cause; after the third failed attempt at the same failure, stop patching and report a blocker that questions the approach, because repeated patches on one failure usually mean the plan's picture of the code is wrong. For a defect goal, run the reproduction check before editing the producing code and report its failing run together with the passing run after the fix.
+The goal is done when all of these hold; the route is yours to judge.
+
+- Where the plan is silent, the most consistent choice is made and recorded as an assumption; `## Critique` already took open questions to the user, so nothing is asked.
+- The diff is written against the code as it is now, since remembered code is the usual source of a wrong import or a duplicated helper.
+- Only the rung the plan recorded is built: no option, wrapper, abstraction, configuration, or "for later" code the plan does not name; dependencies only when the spec names them; values kept in the shape the platform gives them; moved or merged code keeps its validation and error handling.
+- Every caller, test, and fixture the change touches is finished: the smallest change is the shortest complete diff, not the shortest diff.
+- In frontend mode, tokens come only from the plan's semantic mapping; raw hex or px would undo its work.
+- The assigned verification command passes, or the project's typecheck and lint when the plan names none.
+
+Two rules fix an order:
+
+- For a defect goal, run the reproduction check before editing the producing code and report its failing run with the passing run after the fix, because a check that never failed proves nothing about the fix.
+- Fix a failure at its cause; after the third failed attempt at the same failure, stop patching and report a blocker that questions the approach, because repeated patches on one failure usually mean the plan's picture of the code is wrong.
 
 ## Blockers
 

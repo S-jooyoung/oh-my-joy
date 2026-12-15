@@ -71,7 +71,7 @@ $oh-my-joy:ultragoal "공개 API rate-limit 미들웨어 — 키당 분당 100�
 $oh-my-joy:ship "feat(api): rate limiter"
 ```
 
-Codex는 같은 6개 워크플로 진입점, 내부 역할 3개, 공용 `frontend-fundamentals` 스킬을 제공합니다. Codex 전용 어댑터 9개는 Claude의 커맨드 메뉴와 모델 선택에서 숨기고, 공용 스킬은 두 호스트에서 계속 쓸 수 있습니다. 답변 스타일은 프로젝트 지침으로, 상태 표시는 Codex CLI 기본 상태 표시줄로 적용하며, 훅은 Codex 쓰기 이벤트를 처리합니다. Codex App에는 사용자 정의 HUD 영역이 없습니다. 전체 대조 결과는 [호스트별 기능 목록](docs/HOST-PARITY.md)에 있습니다.
+Codex는 같은 6개 워크플로 진입점, 내부 역할 2개, 공용 `frontend-fundamentals` 스킬을 제공합니다. Codex 전용 어댑터 8개는 Claude의 커맨드 메뉴와 모델 선택에서 숨기고, 공용 스킬은 두 호스트에서 계속 쓸 수 있습니다. 답변 스타일은 프로젝트 지침으로, 상태 표시는 Codex CLI 기본 상태 표시줄로 적용하며, 훅은 Codex 쓰기 이벤트를 처리합니다. Codex App에는 사용자 정의 HUD 영역이 없습니다. 전체 대조 결과는 [호스트별 기능 목록](docs/HOST-PARITY.md)에 있습니다.
 
 업데이트하거나 이전 버전에서 넘어오셨나요? [업데이트와 업그레이드](#업데이트와-업그레이드)를 보세요.
 
@@ -162,9 +162,9 @@ _"거의 항상 Plan 모드"인 습관과 충돌하지 않는 Plan 네이티브 
 | --- | --- |
 | 런타임 문법 | Claude Code: `/oh-my-joy:<name>` · Codex: `$oh-my-joy:<name>` |
 | 계획 작업에서 입력 | `/oh-my-joy:deep-interview`(흐릿할 때만) → `/oh-my-joy:ralplan` → 승인 → `/oh-my-joy:ultragoal` |
-| 계획된 ultragoal 내부 절차 | goal마다: 헬퍼가 검사를 돌리고 새 컨텍스트의 `critic`이 파일로 받은 diff를 읽음; route가 있으면 `/oh-my-joy:verify` 브라우저 모드 → goal 안의 수정 루프; Agent Teams가 켜져 있으면 분리된 goal 2개 이상은 implementer 팀원이 병렬로 — 승인한 플랜에 그렇게 적혀 있으므로 |
+| 계획된 ultragoal 내부 절차 | goal마다: 헬퍼가 검사를 돌림; 모든 goal이 끝나면 새 컨텍스트의 `critic`이 파일로 받은 완성된 diff를 한 번 읽음; route가 있으면 `/oh-my-joy:verify` 브라우저 모드 → goal 안의 수정 루프; Agent Teams가 켜져 있으면 별도 컨텍스트를 쓸 만큼 큰 분리된 goal은 implementer 팀원이 병렬로 — 승인한 플랜에 그렇게 적혀 있으므로 |
 | 가끔 쓰는 도구 | `/oh-my-joy:setup`(의존성·스캐폴딩) |
-| 내부, 절대 치지 않음 | `critic`(새 컨텍스트에서 한 번 읽음), `implementer`, `design-qa` |
+| 내부, 절대 치지 않음 | `critic`(새 컨텍스트에서 한 번 읽음), `implementer` |
 
 아래 계획 작업 상황은 큰 작업이나 계획을 먼저 보고 싶은 작업에 해당합니다. 여덟 가지 상황이 대부분의 하루를 덮습니다. 각각은 실제로 치는 순서 그대로이고, 모든 스펙은 당신이 보기 전에 스스로를 비판하며, 승인과 ship 사이의 일은 승인한 플랜에 적혀 있으므로 알아서 진행됩니다.
 
@@ -182,8 +182,8 @@ _"거의 항상 Plan 모드"인 습관과 충돌하지 않는 Plan 네이티브 
 /oh-my-joy:ralplan https://figma.com/design/abc?node-id=1-2 /checkout
   → spec이 프레임을 섹션별로 읽고 Dispatch 표와 ## Critique로 끝냄; 최종 계획에 권장 agent-team 레인을 기록
   → 플랜 승인
-  → ultragoal이 섹션을 공유 task list에 미러링하고 섹션마다 implementer 팀원을 생성 (CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 필요; 분리된 goal 2개면 충분; 플래그가 없으면 3개 이상은 서브에이전트, 그 외 inline)
-  → 팀원마다 evidence 줄로 task를 닫음 → 리드가 섹션별 검사와 critic 리뷰를 기록하고 결과를 기록한 팀원·리뷰어를 바로 종료 → /oh-my-joy:verify /checkout이 barrier → 보고 (자동)
+  → ultragoal이 섹션을 공유 task list에 미러링하고 자기 컨텍스트를 채울 만큼 큰 섹션을 implementer 팀원으로 실행 (CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 필요; 분리된 goal 2개면 충분; 플래그가 없으면 3개 이상은 서브에이전트, 그 외 inline)
+  → 팀원마다 evidence 줄로 task를 닫음 → 리드가 섹션별 검사를 기록하고 결과를 기록한 팀원을 바로 종료 → /oh-my-joy:verify /checkout이 barrier → 완성된 작업을 critic 리뷰 한 번이 읽음 → 보고 (자동)
 /oh-my-joy:ship "feat(checkout): all sections"
 ```
 
@@ -249,7 +249,7 @@ _"거의 항상 Plan 모드"인 습관과 충돌하지 않는 Plan 네이티브 
 | `/oh-my-joy:deep-interview` | 명확성 — 목표가 흐릿할 때만; 구체적인 입력은 다음 행부터 | 모호도가 임계값 이하, 점수가 그 아래로 내려갈 수 없는 하한 포함; 끝나면 요구사항을 `ralplan`에 넘김(추가 명령 입력 없이 자동 연결) |
 | `/oh-my-joy:ralplan` | 실현 가능성 | 비판: 자기 점검(결정 기록, 실제 파일에 대한 시뮬레이션), 그리고 계획이 파일 2개를 넘거나 모양 변경·위험이 있으면 `critic` 한 번; 남은 지적은 승인 카드에 보임 |
 | 승인 (ExitPlanMode) | 동의 | 스펙과 비판을 읽습니다; 아직 아무것도 돌지 않음 |
-| 구현 | 증거, 질문 없음 | 블로커는 `resolvable` 또는 `human-only`로 분류; 가정은 기록; goal 리뷰에 🔴가 있으면 다시 리뷰하고, 🟡 수정은 goal 완료 뒤 반영해 최종 리뷰가 확인 |
+| `/oh-my-joy:ultragoal` | 지속되는 완료 | 네이티브 goal 연속 실행에 goal별 검증, 완성된 작업의 독립 리뷰 한 번(🔴는 고친 뒤 다시 읽히고, 🟡는 기록으로 남김), 기록된 재개 체크포인트 |
 | `/oh-my-joy:verify` | 종류별 증거 | test report · command replay · browser capture, 각각 exit code와 함께 |
 | `/oh-my-joy:ship` | 당신의 것 | 검증 명령, 커밋, push, PR |
 
@@ -319,7 +319,7 @@ verify가 결함을 보고했다고 합시다 — 제출 버튼 라벨이 360px�
 
 | 커맨드 | 티어 | 하는 일 | 언제 | 예시 |
 | --- | --- | --- | --- | --- |
-| **`/oh-my-joy:ultragoal`** | 작업 또는 승인된 계획 | 작고 안전한 작업은 플레이북으로 확인과 함께, 파일이 바뀌면 새 리뷰 한 번과 함께 진행하고, 위험하거나 큰 작업은 계획으로 연결. 승인된 작업은 계획 실행, 목표 근거 기록, 리뷰·검증·재개; `resume <slug>`, `status <slug>` 지원. 새 검사의 실패 기록은 플랜이 지정한 위반 때문에 실패했을 때만 인정하며, `expect:"fail"`로 기록해 완료를 막지 않습니다. 목표 리뷰를 통과하면 바로 다음 목표로 넘어가고, 같은 코드에서 이미 통과한 최종 검사는 다시 돌리지 않고 `reuse:true`로 기록할 수 있으며, `verify`로 돌린 검사는 마지막 출력 줄을 함께 돌려줌. 리뷰는 diff를 파일로 받은 `critic` 읽기이며 goal의 검사와 같은 턴에 띄움; 유료 검사는 goal 안에서 한 번만 돌고 final proof에 포함되지 않음; Agent Teams가 켜져 있으면 분리된 goal 2개 이상은 공유 task list 위의 implementer 팀원이 병렬로 실행. 승인과 보고 사이에는 묻지 않음: 플랜이 비워 둔 선택은 Recommended로 둘 선택을 취해 가정으로 기록; goal이 끝날 때 사용자 언어로 진행 줄 하나를, 긴 대기 전에 대기 줄 하나를 찍고, 보고는 다섯 부분으로 하며 남긴 후속은 resume 경로와 함께 할 일에 적음. `status <slug>`는 짧은 따라잡기 보고를 줌. | 로컬 작업, 승인된 작업 또는 중단된 실행 | `/oh-my-joy:ultragoal resume checkout` |
+| **`/oh-my-joy:ultragoal`** | 작업 또는 승인된 계획 | 작고 안전한 작업은 플레이북으로 확인과 함께, 파일이 바뀌면 새 리뷰 한 번과 함께 진행하고, 위험하거나 큰 작업은 계획으로 연결. 승인된 작업은 계획 실행, 목표 근거 기록, 완성된 작업의 리뷰 한 번, 검증·재개; `resume <slug>`, `status <slug>` 지원. 새 검사의 실패 기록은 플랜이 지정한 위반 때문에 실패했을 때만 인정하며, `expect:"fail"`로 기록해 완료를 막지 않습니다. 목표가 끝나면 바로 다음 목표로 넘어가고, 같은 코드에서 이미 통과한 최종 검사는 다시 돌리지 않고 `reuse:true`로 기록할 수 있으며, `verify`로 돌린 검사는 마지막 출력 줄을 함께 돌려줌. 리뷰는 완성된 작업을 `critic`이 한 번 읽는 것으로, diff를 파일로 받고 첫 최종 검사와 같은 턴에 띄움; 차단 지적은 고친 뒤 다시 읽히고, 리뷰가 세 번 실패하면 실행을 멈춤; 리뷰가 기록한 🟡는 보고에 나열; 유료 검사는 goal 안에서 한 번만 돌고 final proof에 포함되지 않음; Agent Teams가 켜져 있으면 별도 컨텍스트를 쓸 만큼 큰 분리된 goal은 공유 task list 위의 implementer 팀원이 병렬로 실행. 승인과 보고 사이에는 묻지 않음: 플랜이 비워 둔 선택은 Recommended로 둘 선택을 취해 가정으로 기록; goal이 끝날 때 사용자 언어로 진행 줄 하나를 지금까지 걸린 분과 함께, 긴 대기 전에 대기 줄 하나를 찍고, 보고는 다섯 부분으로 하며 남긴 후속은 resume 경로와 함께 할 일에 적음. `status <slug>`는 짧은 따라잡기 보고를 줌. | 로컬 작업, 승인된 작업 또는 중단된 실행 | `/oh-my-joy:ultragoal resume checkout` |
 | **`/oh-my-joy:ralplan`** | 당신 | 입력(큰 프레임은 섹션 워크로 읽는 Figma 링크, 프론트엔드 텍스트, 범용 텍스트)을 읽고, 구현 스펙(Plan)을 쓰고, 실제 코드에 대해 비판하고(`## Critique`: 결정 기록, 시뮬레이션; 계획이 파일 2개를 넘거나 모양 변경·위험이 있으면 새 컨텍스트의 `critic` 한 번), 다섯 부분 승인 카드로 보여 주고, 실행 레인과 완료 절차를 기록하고 멈춤(read-only). 세션에 있는 인터뷰 요구사항도 입력으로 받음. 생략된 verify 라우트는 추론; 검증 가능한 목표가 없는 텍스트는 인터뷰로 안내. 위험한 계획은 배포된 변경이 실패할 수 있는 방식도 짚고, 새 검사는 통과 전에 실패하는 모습을 보여야 하며, 조기 종료한 인터뷰의 `Residual gaps`는 승인 화면의 가정이 됨. 대상 파일에는 재사용 사다리(필요 없음 → 레포에 있음 → 표준 라이브러리/플랫폼 → 설치된 의존성 → 최소 신규 코드; 새 의존성은 결정 행)가 붙고, 위험한 새 로직은 깨지면 실패하는 검사 하나를 받으며, 카드의 할 일에는 세션이 직접 못 하는 것만 남기고, 이전 실행의 닫히지 않은 ledger는 `resume <slug>`와 함께 한 번 알림 | 구체적인 모든 작업의 시작점 | `/oh-my-joy:ralplan https://figma.com/design/abc?node-id=1-2 /settings/profile` |
 | **`/oh-my-joy:deep-interview`** | 당신 | 모호한 아이디어를 짧은 질문 라운드(서로 무관한 질문은 한 번에 최대 세 개)의 소크라테스식 인터뷰로 스펙(네이티브 Plan)으로 만듦. 가중 모호도 점수(`--threshold N`%, 기본 20) — 토폴로지 고정, 최약 차원 타깃, 온톨로지 추적, 모호도 하한, 재진술/클로저 이중 게이트(read-only); 종료 브리지로 끝남 — 요구사항을 `ralplan`에 자동 전달하며 해결되지 않은 조사 전제는 명시합니다. 답에 따라 요구사항이 달라질 때만 묻고 그렇지 않으면 가정으로 기록하며, 조기 종료나 라운드 상한에서는 남은 공백을 `Residual gaps`로 `ralplan`에 넘깁니다. 이미 구체적인 입력은 즉시 종료, Figma 링크는 `ralplan`으로 | 목표 자체가 아직 흐릿할 때 | `/oh-my-joy:deep-interview "사내 지식 베이스 — 아직 흐릿함"` |
 | **`/oh-my-joy:ship`** | 당신 | 이 세션에서 일을 마친 teammate 정리(`ListAgents` → `TaskStop`; 다른 세션은 건드리지 않고, 아직 일하는 teammate가 있으면 멈춤), 검증 명령 실행(전부 exit 0이어야 하고, 테스트가 0개 실행된 스위트는 실패로 봄), 브랜치에서 프로젝트 컨벤션·언어로 커밋, push, 확인마다 한 줄과 증거 위치를 적은 40줄 이하의 PR 생성(레포에 PR 템플릿이 있으면 그 형식, 없으면 보고 다섯 부분). `--base <ref>`로 PR base 지정, 없으면 이미 명확하게 정해진 base를 재사용하고 대상이 불명확할 때만 한 번 물음. 공유 브랜치(`main`, `develop` …)나 detached HEAD에서는 직접 커밋하지 않음: 변경이 있으면 먼저 갈라 나오고, 깨끗한 detached HEAD에 base보다 앞선 커밋이 있으면 새 브랜치로 그 커밋을 ship하고, 깨끗한 `develop`에서는 승격 PR을 엶. git/gh/typecheck만 사전 승인 — 테스트 러너는 일부러 권한 프롬프트를 거침 | 마지막 단계, 항상 당신이 침 | `/oh-my-joy:ship "feat(checkout): summary panel"` |
@@ -333,10 +333,9 @@ verify가 결함을 보고했다고 합시다 — 제출 버튼 라벨이 360px�
 
 ### 번들 에이전트, 답변 스타일, opt-in 부가 기능
 
-- **`critic`** (에이전트) — `ralplan`이 파일 2개를 넘거나 모양 변경·위험이 있는 계획에 한 번, `ultragoal`이 goal마다와 최종 리뷰, 플레이북 변경에 띄우는 read-only 리뷰어. 그 자료를 쓰지 않은 새 컨텍스트에서 읽고 쉬운 말 판정과 finding만 돌려주며 편집하지 않음; 정확히 `Read`, `Grep`, `Glob`만 선언(테스트로 고정). 코드를 실행하지 않고는 얻을 수 없는 증거는 추측하지 않고 `Declined to judge` 줄로 남김. 직접 치지 않음.
-- **`implementer`** (에이전트) — **승인된 OMJ 스펙**을 5단계 루프(Clarify → Context → Plan → Generate → Evaluate)로 프론트엔드 모드(uSpec, Figma, 라우트) 또는 범용 모드로 구현하는 inline 레인 실행자이자, 모든 Dispatch 행의 팀원 타입: 행마다 인스턴스 하나, 그 행의 파일만 편집, 실행 중 질문 없음, 플랜이 기록한 단만 지음(플랜이 이름하지 않은 옵션·래퍼·추상화 없음), 블로커 분류, 증거·확인하지 않은 것·임시 조치(이유, 한계, 없앨 조건)와 함께 완료 보고; 배정된 일이 없으면 일을 지어내지 않고 기다림. inline 리드도 같은 계약을 따름. 스펙 없는 입력은 거절(플랜 게이트 우회 없음).
-- **`design-qa`** (에이전트) — **검사만** 하는 기계적 게이트: 타입체크, 린트, 하드코딩 토큰, Figma fidelity, a11y 기본, 그리고 fe-context에 선언된 경우에만 Story/i18n 검사. 쓰기 도구 미선언(테스트로 고정).
-- **교차 호스트 리뷰** (opt-in) — `.omj/fe-context.md`에 `crossReview: preferred`를 선언하면 `ultragoal`의 goal 리뷰와 최종 리뷰가 반대 호스트에서 읽기 전용으로 실행됩니다. Claude가 쓴 것은 Codex가, Codex가 쓴 것은 Claude가 리뷰합니다. 리뷰어가 출력 파일을 직접 남기고 원장은 그 해시를 기록합니다. 🔴는 평소처럼 수정, 재검증, 재리뷰 루프를 거칩니다. 플랜과 diff가 두 번째 제공자에게 전송되고 리뷰마다 호출이 한 번 더 들기 때문에 setup이 켜기 전에 묻습니다. 한도 소진처럼 반대 호스트를 실행할 수 없을 때, 세션 안 리뷰어로 계속하면서 그 이유를 원장과 보고서에 남깁니다. 작업하던 호스트의 한도가 끝나면 반대 호스트가 같은 원장을 이어받습니다. 리드 세션에서 한 번 승인한 플랜을 워커 세션이 실행하는 "넘겨받은 플랜"도 같은 문서에서 다룹니다: [`docs/CROSS-HOST.md`](docs/CROSS-HOST.md).
+- **`critic`** (에이전트) — `ralplan`이 파일 2개를 넘거나 모양 변경·위험이 있는 계획에 한 번, `ultragoal`이 실행의 최종 리뷰와 플레이북 변경에 띄우는 read-only 리뷰어. 그 자료를 쓰지 않은 새 컨텍스트에서 읽고 쉬운 말 판정과 finding만 돌려주며 편집하지 않음; 정확히 `Read`, `Grep`, `Glob`만 선언(테스트로 고정). 코드를 실행하지 않고는 얻을 수 없는 증거는 추측하지 않고 `Declined to judge` 줄로 남김. 직접 치지 않음.
+- **`implementer`** (에이전트) — **승인된 OMJ 스펙**을 고정된 절차가 아니라 완료 기준과 경계에 맞춰 프론트엔드 모드(uSpec, Figma, 라우트) 또는 범용 모드로 구현하는 inline 레인 실행자이자, 모든 Dispatch 행의 팀원 타입: 행마다 인스턴스 하나, 그 행의 파일만 편집, 실행 중 질문 없음, 플랜이 기록한 단만 지음(플랜이 이름하지 않은 옵션·래퍼·추상화 없음), 블로커 분류, 증거·확인하지 않은 것·임시 조치(이유, 한계, 없앨 조건)와 함께 완료 보고; 배정된 일이 없으면 일을 지어내지 않고 기다림. inline 리드도 같은 계약을 따름. 스펙 없는 입력은 거절(플랜 게이트 우회 없음).
+- **교차 호스트 리뷰** (opt-in) — `.omj/fe-context.md`에 `crossReview: preferred`를 선언하면 `ultragoal`의 리뷰가 반대 호스트에서 읽기 전용으로 실행됩니다. Claude가 쓴 것은 Codex가, Codex가 쓴 것은 Claude가 리뷰합니다. 리뷰어가 출력 파일을 직접 남기고 원장은 그 해시를 기록합니다. 🔴는 평소처럼 수정, 재검증, 재리뷰 루프를 거칩니다. 플랜과 diff가 두 번째 제공자에게 전송되고 리뷰마다 호출이 한 번 더 들기 때문에 setup이 켜기 전에 묻습니다. 한도 소진처럼 반대 호스트를 실행할 수 없을 때, 세션 안 리뷰어로 계속하면서 그 이유를 원장과 보고서에 남깁니다. 작업하던 호스트의 한도가 끝나면 반대 호스트가 같은 원장을 이어받습니다. 리드 세션에서 한 번 승인한 플랜을 워커 세션이 실행하는 "넘겨받은 플랜"도 같은 문서에서 다룹니다: [`docs/CROSS-HOST.md`](docs/CROSS-HOST.md).
 - **OMJ 답변 스타일** (`output-styles/oh-my-joy.md`, opt-in) — 자연스러운 모국어 답변, 초보 개발자도 이해할 설명, 바뀌는 것부터 말하는 짧고 쉬운 문장, 측정·추론·추측 표시, 보고 다섯 부분, 커맨드를 치지 않아도 적용되는 가장 작은 완전한 변경(새 코드보다 재사용, 위험한 로직엔 검사 하나), 승인된 다음 단계의 자동 진행. 한국어 규칙은 [fluent-korean](https://github.com/snflkd/fluent-korean)에서 재작성했으며 [`NOTICE.md`](NOTICE.md)에 출처를 기록했습니다. Claude Code는 setup이나 `/config`의 **Output style**에서 선택합니다. Codex setup은 같은 본문을 `.omj/answer-style.md`에 복사하고 실제 적용되는 프로젝트 `AGENTS.md` 또는 `AGENTS.override.md`에 연결하며 기존 지침을 보존합니다. 선택 뒤 새 세션을 시작하세요.
 - **토큰 가드 훅** — `check-design-tokens.mjs`는 하드코딩 색상을, `check-story-exists.mjs`는 Story 누락을 경고합니다. setup이 선택한 검사만 `.claude/hooks/` 또는 `.codex/hooks/`에 복사하며, Codex에는 명령 입력 어댑터와 `.codex/hooks.json`도 등록합니다. 프로젝트 선언과 호스트 자체 신뢰 승인이 필요합니다. 경고만 하고 오류 시 작업을 막지 않으며 플러그인 전체에서 자동 실행하지 않습니다. Codex 어댑터는 알 수 없는 셸 편집까지 추측하지 않습니다.
 - **OMJ HUD statusline** — Claude Code는 선택 시 `hud/`를 `~/.claude/omj-hud/`로 복사해 `statusLine`을 등록합니다. 두 호스트 모두 상태 표시줄 선택 시 전역 적용하며, 사용자 지정 설정 교체도 선택한 경우에만 수행합니다. Codex CLI는 기본 `tui.status_line`으로 모델·추론 강도·브랜치·남은 컨텍스트·5시간 및 주간 한도를 표시합니다. Codex App에는 사용자 정의 HUD 영역이 없습니다. 사용량 엔드포인트가 403을 돌려주면 Claude HUD가 약 90초마다 1토큰 모델 요청을 보내 사용량을 씁니다. `~/.claude/settings.json`에 `"omcHud": {"elements": {"rateLimits": false}}`를 넣으면 꺼집니다. 출처는 [`NOTICE.md`](NOTICE.md), 호스트별 설정은 [`hud/README.md`](hud/README.md)를 참고하세요.
@@ -397,11 +396,11 @@ verify가 결함을 보고했다고 합시다 — 제출 버튼 라벨이 360px�
 - **실행은 묻지 않는다**: 승인부터 보고까지 세션은 질문하지 않습니다. 블로커는 `resolvable`(먼저 세 가지 접근) 아니면 `human-only`(멈추고 당신이 할 일을 말함)이고, 플랜이 침묵한 지점의 가정은 전부 보고서에 적힙니다.
 - **스펙 형식**: 프론트엔드는 uSpec 섹션 + FF 4기준 + a11y + Figma fidelity([`figma-fidelity.md`](skills/frontend-fundamentals/references/figma-fidelity.md)), Figma 없는 새 화면에는 시각 루브릭([`visual-design.md`](skills/frontend-fundamentals/references/visual-design.md))의 Design direction 추가; 그 외는 목표 / 제약 / 수용 기준 / 검증 명령.
 - **Figma 2-트랙**: (A) 앱 화면 design→code = 공식 Dev Mode MCP, 큰 프레임은 섹션별로; (B) 디자인 시스템 스펙/토큰 = figma-console-mcp + uSpec(예정, 미출시).
-- **표면이 아니라 방법론을 빌린다**: 외부가 유지하는 지식은 참조만(vercel 스킬 — `npx skills add/update`); OMJ는 자기 것만 번들(FF 스킬, 에이전트 3, 훅 템플릿, 답변 스타일, evals); 다른 프로젝트의 방법론은 크레딧을 단 재작성으로 흡수하고, 거절한 아이디어는 이유와 함께 기록합니다.
+- **표면이 아니라 방법론을 빌린다**: 외부가 유지하는 지식은 참조만(vercel 스킬 — `npx skills add/update`); OMJ는 자기 것만 번들(FF 스킬, 에이전트 2, 훅 템플릿, 답변 스타일, evals); 다른 프로젝트의 방법론은 크레딧을 단 재작성으로 흡수하고, 거절한 아이디어는 이유와 함께 기록합니다.
 
 ### 이름 붙은 원칙
 
-OMJ는 짧은 원칙 26개로 일합니다. `ultragoal`과 `ralplan`은 작업을 시작할 때 [색인](docs/principles/INDEX.md)을 읽고, 원칙을 적용하기 전에 그 상세 파일을 열고, 결정을 바꾼 원칙은 보고에 이름을 적습니다.
+OMJ는 짧은 원칙 26개로 일합니다. 계획된 작업(`ralplan`, 그리고 승인된 계획을 실행하는 `ultragoal`)은 시작할 때 [색인](docs/principles/INDEX.md)을 읽고, 플레이북은 자기가 쓰는 원칙을 직접 적어 둡니다. 둘 다 원칙을 적용하기 전에 그 상세 파일을 열고, 결정을 바꾼 원칙은 보고에 이름을 적습니다.
 
 | 묶음 | 원칙 | 언제 쓰는가 |
 | --- | --- | --- |
@@ -444,9 +443,9 @@ OMJ는 짧은 원칙 26개로 일합니다. `ultragoal`과 `ralplan`은 작업�
 
 ## 트러블슈팅
 
-- **Claude에 같은 OMJ 커맨드가 두 개 보여요** — v0.11.0은 Claude 정본 커맨드와 Codex 어댑터를 Claude에 함께 노출합니다. 소스 수정은 Codex 전용 어댑터 9개를 숨기면서 Codex의 스킬 10개와 두 호스트가 공유하는 `frontend-fundamentals`는 유지합니다. 이미 설치한 v0.11.0에는 향후 릴리스가 필요하며, 그 뒤 `/plugin update oh-my-joy@omj`, `/reload-plugins`, 새 세션 순으로 갱신하세요. 소스 수정만으로 설치된 플러그인이 바뀌지는 않습니다.
+- **Claude에 같은 OMJ 커맨드가 두 개 보여요** — v0.11.0은 Claude 정본 커맨드와 Codex 어댑터를 Claude에 함께 노출합니다. 소스 수정은 Codex 전용 어댑터를 숨기면서 Codex의 모든 스킬과 두 호스트가 공유하는 `frontend-fundamentals`는 유지합니다. 이미 설치한 v0.11.0에는 향후 릴리스가 필요하며, 그 뒤 `/plugin update oh-my-joy@omj`, `/reload-plugins`, 새 세션 순으로 갱신하세요. 소스 수정만으로 설치된 플러그인이 바뀌지는 않습니다.
 - **`/oh-my-joy:ralplan`이 코드를 하나도 안 바꿨어요** — 맞습니다. 읽기 전용 프라이머라 계획을 작성하고 최종 승인을 기다립니다. 승인 후에는 같은 세션이 ultragoal을 자동으로 실행합니다.
-- **승인 뒤 critic 리뷰와 verify가 제가 안 쳤는데 돌았어요** — 이것도 맞습니다. 승인한 플랜이 그것들을 이름 붙인 완료 절차로 끝나기 때문입니다(goal마다 `critic` 읽기, route가 있으면 `/oh-my-joy:verify` 브라우저 모드와 수정 루프). `/oh-my-joy:ship`은 절대 그 안에 없습니다.
+- **승인 뒤 critic 리뷰와 verify가 제가 안 쳤는데 돌았어요** — 이것도 맞습니다. 승인한 플랜이 그것들을 이름 붙인 완료 절차로 끝나기 때문입니다(완성된 작업의 `critic` 리뷰 한 번, route가 있으면 `/oh-my-joy:verify` 브라우저 모드와 수정 루프). `/oh-my-joy:ship`은 절대 그 안에 없습니다.
 - **긴 ultragoal 실행이 컨텍스트를 다 채웠어요** — ledger는 `init` 직후부터 존재하므로 `/clear` 뒤 `/oh-my-joy:ultragoal resume <slug>`를 치면 깨끗한 컨텍스트에서 ledger로부터 이어가고, 열린 goal의 팀원은 다시 생성됩니다.
 - **`/oh-my-joy:verify`가 브라우저 모드에서 아무것도 안 해요** — 캡처 백엔드 없음(playwright-cli도 playwright MCP도), dev 서버 미실행(첫 페이지 로드로 감지하므로 curl은 필요 없음), 인증이 필요한 라우트, 또는 Plan 모드가 Bash를 막음. dev 서버 URL은 `--base <url>` > export된 `JOY_BASE_URL` > `http://localhost:3000` 순으로 결정되고, 인라인 `JOY_BASE_URL=… /oh-my-joy:verify` 접두는 적용되지 않습니다(슬래시 커맨드는 셸이 아닙니다). 인증 라우트는 `.omj/fe-context.md`에 `verifySetup`을 선언하거나 실행 전에 `export JOY_TEST_EMAIL=… JOY_TEST_PASSWORD=…` — **테스트 전용 계정**을 쓰고 `.omj/baselines/`는 gitignore하세요.
 - **`/oh-my-joy:verify`나 `/oh-my-joy:ship`이 테스트 명령마다 권한을 물어요** — 의도입니다. 검증 명령은 일부러 사전 승인하지 않습니다: 권한 프롬프트가 기록된 증거를 신뢰할 수 있게 만듭니다.
@@ -484,6 +483,7 @@ OMJ는 짧은 원칙 26개로 일합니다. `ultragoal`과 `ralplan`은 작업�
 > | 구 이름 | 현재 |
 > | --- | --- |
 > | `figma-implementer` (에이전트) | `implementer` — 같은 실행자에 프론트엔드 모드와 범용 모드가 생겼고, 이제 모든 Dispatch 행의 팀원 타입 |
+> | `design-qa` (에이전트) | 타입체크와 린트는 플랜의 검증 명령(`/oh-my-joy:verify` evidence 모드); 하드코딩 토큰은 token-guard 훅(opt-in), Story 검사는 check-story-exists 훅; fidelity와 a11y는 화면을 `/oh-my-joy:verify` 브라우저 모드가, 플랜의 수용 기준에 실린 규칙을 `critic` 리뷰가 확인; i18n 키 쌍은 `.omj/fe-context.md`의 acceptance 축 |
 >
 > `/oh-my-joy:ralplan`은 최종 승인 전에 `## Critique` 섹션(결정 기록, 당신의 파일에 대한 시뮬레이션, ready 판정 — 계획 규모에 맞춘 새 컨텍스트의 read-only `critic` 반박)으로 끝나고, `/oh-my-joy:deep-interview`는 종료 브리지로 요구사항을 `ralplan`에 넘기며, 완료 절차는 승인부터 보고까지 질문하지 않습니다 — 블로커는 분류해서 보고합니다. 이 v0.9 기능은 새 ralplan 진입점에서도 유지합니다.
 >
