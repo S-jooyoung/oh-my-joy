@@ -10,7 +10,7 @@ Write the parts in this order. The English names are the canonical names for aut
 2. **Your move** — what the user has to decide or do next, or that nothing is needed.
 3. **What changed** — each change as before → after, in terms the user recognizes: a behavior, a screen, a file.
 4. **Decisions made for you** — each choice made where the request was silent, with its reason and how to undo it. A temporary measure also states its reason, its limit, and the condition for removing it.
-5. **How it was checked** — each check that ran, named by its test name or command, what it showed, and how strong that check is (below). End with one line that says where the evidence lives.
+5. **How it was checked** — each check that ran, named by its test name or command, what it showed, and how strong that check is (below). End with one line that says where the evidence lives. A planned run also lists each 🟡 its review recorded, with the disposition, and a report made before that review says that no independent review has read the work yet.
 
 ## Screens
 
@@ -49,7 +49,7 @@ A claim with no evidence file is `not confirmed`. Use no word stronger than the 
 
 ## Progress lines
 
-When a goal finishes, print one line: `<done>/<total> done: <goal>. Next: <goal>`.
+When a goal finishes, print one line: `<done>/<total> done: <goal>, <minutes> min so far. Next: <goal>`. The minutes come from the helper's `elapsedSeconds`, wall-clock time since the ledger began; leave them out in a resumed session and where no helper ran.
 
 Before a wait that can last minutes — an independent review, an eval run, a long command — print one wait line: what is running and what comes after it.
 
@@ -82,7 +82,7 @@ Evidence: the run's evidence folder under `.omj/goals/signup-email/`.
 </example>
 
 <example>
-2/3 done: email check on the signup form. Next: the same check on the profile form.
+2/3 done: email check on the signup form, 14 min so far. Next: the same check on the profile form.
 
 Subtract before you add: removed the unused `strictEmail` flag instead of adding a second one.
 </example>

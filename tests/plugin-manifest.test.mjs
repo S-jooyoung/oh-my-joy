@@ -327,7 +327,7 @@ describe('agents/*.md frontmatter', () => {
   it('exactly the two bundled agents exist', () => {
     // Agents are executors, not lanes — a third one is a decision about the
     // auto-delegation surface, not a drop-in (CLAUDE.md "Agents").
-    assert.deepEqual(listAgentFiles(), ['critic.md', 'design-qa.md', 'implementer.md']);
+    assert.deepEqual(listAgentFiles(), ['critic.md', 'implementer.md']);
   });
 
   for (const file of listAgentFiles()) {
@@ -346,19 +346,6 @@ describe('agents/*.md frontmatter', () => {
       });
     });
   }
-
-  // Residual hole: this assertion cannot see bare Bash in tools (agent tools have
-  // no scope syntax). "Source-untouched" is a contract upheld by the absence of
-  // write tools plus body discipline, not a sandbox — keep the README's design-qa
-  // description at the same level of precision.
-  it('design-qa declares no write tools (inspection only, source untouched)', () => {
-    const fm = parseFrontmatter(readRepoFile('agents', 'design-qa.md'));
-    assert.doesNotMatch(
-      fm.tools,
-      /(^|,\s*)(Write|Edit|MultiEdit|NotebookEdit)\b/,
-      'design-qa is inspection-only — a write tool would break the "inspects only" contract',
-    );
-  });
 
   it('critic declares exactly the three read tools', () => {
     // The commands that spawn the critic are read-only contracts; the critic

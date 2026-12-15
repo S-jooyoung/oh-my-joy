@@ -25,8 +25,9 @@ import { hostname, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 
-export const SCHEMA_VERSION = 3;
-const SUPPORTED_SCHEMA_VERSIONS = new Set([2, 3]);
+// A v4 ledger records one independent review, at final scope; v2 and v3 ledgers keep their review per goal.
+export const SCHEMA_VERSION = 4;
+const SUPPORTED_SCHEMA_VERSIONS = new Set([2, 3, 4]);
 export const GOAL_STATUSES = ['pending', 'active', 'complete', 'blocked'];
 const GOAL_KINDS = ['change', 'report'];
 const EVENT_TYPES = new Set([
@@ -209,10 +210,16 @@ function failedReviews(events, scope) {
   return events.filter((event) => event.seq > since && event.type === 'review_recorded' && event.review?.scope === scope && event.review.verdict === 'fail').length;
 }
 
+// Wall-clock seconds since the ledger began; a closed ledger stops at its close.
+function elapsedSeconds(events) {
+  const closedAt = events.findLast((event) => event.type === 'plan_closed')?.ts;
+  return Math.max(0, Math.floor(((closedAt ? Date.parse(closedAt) : Date.now()) - Date.parse(events[0].ts)) / 1000));
+}
+
 function finalReviewSatisfied(state, event) {
   const finalReview = latestReview(state, 'final', event.fingerprint);
   if (event.finalReview?.reused) {
-    if (state.schemaVersion < 3 || finalReview || state.goals.length !== 1) return false;
+    if (state.schemaVersion !== 3 || finalReview || state.goals.length !== 1) return false;
     const [goal] = state.goals;
     return goal.completion?.fingerprint === event.fingerprint && goal.completion.reviewArtifact === event.finalReview.artifact;
   }
@@ -253,6 +260,7 @@ export function deriveState(events) {
     } else if (event.type === 'review_recorded') {
       const review = event.review;
       if (!review || !review.artifact || !review.artifactHash || !review.fingerprint || !review.reviewer || !['pass', 'fail'].includes(review.verdict)) fail(`invalid review_recorded event at seq ${event.seq}`);
+      if (state.schemaVersion >= 4 && review.scope !== 'final') fail(`review at seq ${event.seq} has a goal scope on a schema v4 ledger`);
       if (state.crossReview && !crossReviewSatisfied(state.crossReview, review, Boolean(review.outputHash))) fail(`review at seq ${event.seq} is neither a cross-host review nor a recorded fallback`);
       if (review.scope !== 'final' && !state.goals.some((item) => item.id === review.scope)) fail(`review at seq ${event.seq} has unknown scope`);
       if (review.scope === 'final' ? state.goals.some((item) => item.status !== 'complete') : state.goals.find((item) => item.id === review.scope).status !== 'active') fail(`review at seq ${event.seq} is out of sequence`);
@@ -260,8 +268,12 @@ export function deriveState(events) {
     } else if (event.type === 'goal_completed') {
       if (goal.status !== 'active' || !event.completion) fail(`illegal goal_completed event at seq ${event.seq}`);
       const proof = eligibleProof(state, goal.id, event.completion.fingerprint, proofKindFor(goal));
-      const review = latestReview(state, goal.id, event.completion.fingerprint);
-      if (!proof || review?.verdict !== 'pass' || proof.artifact !== event.completion.proofArtifact || review.artifact !== event.completion.reviewArtifact) fail(`goal_completed at seq ${event.seq} lacks matching proof/review`);
+      if (state.schemaVersion >= 4) {
+        if (!proof || proof.artifact !== event.completion.proofArtifact || event.completion.reviewArtifact !== undefined) fail(`goal_completed at seq ${event.seq} lacks matching proof`);
+      } else {
+        const review = latestReview(state, goal.id, event.completion.fingerprint);
+        if (!proof || review?.verdict !== 'pass' || proof.artifact !== event.completion.proofArtifact || review.artifact !== event.completion.reviewArtifact) fail(`goal_completed at seq ${event.seq} lacks matching proof/review`);
+      }
       if (!validAcceptanceEvidence(goal, event.completion.acceptanceEvidence)) fail(`goal_completed at seq ${event.seq} lacks acceptance evidence`);
       goal.status = 'complete';
       goal.completion = event.completion;
@@ -630,7 +642,7 @@ function optionalTimeout(value) {
   return value;
 }
 
-function reuseProof(slug, state, scope, input) {
+function reuseProof(slug, state, scope, input, events) {
   if (scope !== 'final') fail('reuse is only valid for final scope');
   if (state.schemaVersion < 3) fail('reuse requires a schema v3 ledger');
   safeCwd(input.cwd);
@@ -645,7 +657,7 @@ function reuseProof(slug, state, scope, input) {
     exitCode: source.exitCode, stable: source.stable, fingerprint: fingerprint.sha256, headSha: source.headSha, reused: true,
   };
   const next = append(slug, state, { type: 'proof_recorded', proof }).state;
-  return ok({ artifact: proof.artifact, exitCode: proof.exitCode, stable: proof.stable, timedOut: false, revision: next.revision, fingerprint: proof.fingerprint, reused: true });
+  return ok({ artifact: proof.artifact, exitCode: proof.exitCode, stable: proof.stable, timedOut: false, revision: next.revision, fingerprint: proof.fingerprint, reused: true, elapsedSeconds: elapsedSeconds(events) });
 }
 
 function init(slug, input) {
@@ -727,7 +739,7 @@ function mutate(slug, verb, input) {
     if (input.expect !== undefined && input.expect !== 'fail') fail('expect must be "fail" when given');
     if (input.expect === 'fail' && scope === 'final') fail('expect:"fail" is only valid for a goal scope; final proof must pass');
     if (input.expect === 'fail' && state.schemaVersion < 3) fail('expect:"fail" requires a schema v3 ledger');
-    if (input.reuse === true) return reuseProof(slug, state, scope, input);
+    if (input.reuse === true) return reuseProof(slug, state, scope, input, events);
     const before = workspaceFingerprint();
     const run = runCommand(input.argv, input.cwd, { timeoutSeconds });
     const after = workspaceFingerprint();
@@ -750,6 +762,7 @@ function mutate(slug, verb, input) {
     return ok({
       artifact: file.path, exitCode: run.exitCode, ...expected, stable: proof.stable, timedOut: run.timedOut, revision: next.revision, fingerprint: after.sha256, reused: false,
       excerpt: { stdout: outputExcerpt(run.stdout), stderr: outputExcerpt(run.stderr) }, ...(run.error ? { error: run.error.slice(0, 500) } : {}),
+      elapsedSeconds: elapsedSeconds(events),
     });
   }
   if (verb === 'evidence') {
@@ -768,6 +781,7 @@ function mutate(slug, verb, input) {
     return ok({ artifact: file.path, revision: next.revision, fingerprint: fingerprint.sha256 });
   }
   if (verb === 'review') {
+    if (state.schemaVersion >= 4 && input.scope !== 'final') fail('a schema v4 ledger records one independent review, at scope "final"');
     const scope = requireScope(input, state);
     if (failedReviews(events, scope) >= REVIEW_FAIL_LIMIT) {
       fail(scope === 'final' ? 'review has failed three times — stop and report with the ledger open' : 'review has failed three times — block the goal');
@@ -792,7 +806,7 @@ function mutate(slug, verb, input) {
     const file = artifact(slug, 'review', data);
     const review = { ...data, artifact: file.path, artifactHash: file.hash };
     const next = append(slug, state, { type: 'review_recorded', review }).state;
-    return ok({ artifact: file.path, verdict: review.verdict, revision: next.revision, fingerprint: fingerprint.sha256 });
+    return ok({ artifact: file.path, verdict: review.verdict, revision: next.revision, fingerprint: fingerprint.sha256, elapsedSeconds: elapsedSeconds(events) });
   }
   if (verb === 'complete') {
     const goal = state.goals.find((item) => item.id === input.goalId);
@@ -801,12 +815,13 @@ function mutate(slug, verb, input) {
     const proofKind = proofKindFor(goal);
     const proof = eligibleProof(state, goal.id, fingerprint, proofKind);
     if (!proof) fail(`missing, failed, or stale ${proofKind} proof for ${goal.id}`);
-    const review = latestReview(state, goal.id, fingerprint);
-    if (!review || review.verdict !== 'pass') fail(`missing, failed, or stale independent review pass for ${goal.id}`);
+    // A v4 goal completes on its proof; the finished work gets its one review at final scope.
+    const review = state.schemaVersion >= 4 ? null : latestReview(state, goal.id, fingerprint);
+    if (state.schemaVersion < 4 && review?.verdict !== 'pass') fail(`missing, failed, or stale independent review pass for ${goal.id} (a schema v${state.schemaVersion} ledger reviews every goal before complete)`);
     if (!validAcceptanceEvidence(goal, input.acceptanceEvidence)) fail('acceptanceEvidence must provide ordered {criterion,evidence} entries matching every acceptance criterion');
-    const completion = { fingerprint, proofArtifact: proof.artifact, reviewArtifact: review.artifact, acceptanceEvidence: input.acceptanceEvidence };
+    const completion = { fingerprint, proofArtifact: proof.artifact, ...(review ? { reviewArtifact: review.artifact } : {}), acceptanceEvidence: input.acceptanceEvidence };
     const next = append(slug, state, { type: 'goal_completed', goalId: goal.id, completion }).state;
-    return ok({ goalId: goal.id, status: 'complete', revision: next.revision });
+    return ok({ goalId: goal.id, status: 'complete', revision: next.revision, elapsedSeconds: elapsedSeconds(events) });
   }
   if (verb === 'close') {
     const incomplete = state.goals.filter((goal) => goal.status !== 'complete');
@@ -819,6 +834,7 @@ function mutate(slug, verb, input) {
     let finalReviewRecord;
     if (input.reuseGoalReview === true) {
       if (state.schemaVersion < 3) fail('reuseGoalReview requires a schema v3 ledger');
+      if (state.schemaVersion >= 4) fail('reuseGoalReview is a schema v3 option; a schema v4 ledger closes on its final review');
       if (state.goals.length !== 1) fail('reuseGoalReview requires a plan with exactly one goal');
       if (finalReview) fail('a final review exists for this fingerprint — close without reuseGoalReview');
       if (state.goals[0].completion.fingerprint !== fingerprint.sha256) fail('reuseGoalReview requires the workspace unchanged since the goal review');
@@ -837,8 +853,8 @@ function mutate(slug, verb, input) {
 
 function status(slug) {
   if (!existsSync(ledgerFor(slug))) return ok({ exists: false, slug });
-  const { state, snapshotStatus } = load(slug, { tolerateSnapshot: true });
-  return ok({ ...state, snapshotStatus, flakyChecks: flakyChecks(state) });
+  const { events, state, snapshotStatus } = load(slug, { tolerateSnapshot: true });
+  return ok({ ...state, snapshotStatus, flakyChecks: flakyChecks(state), elapsedSeconds: elapsedSeconds(events) });
 }
 
 function main() {

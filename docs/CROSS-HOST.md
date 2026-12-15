@@ -26,7 +26,7 @@ A worker session starts from a plan that the user approved in a lead session. Th
 
 ## Cross-host review
 
-`ultragoal` reviews every goal in a fresh context, which keeps the reviewer from inheriting the author's reasoning. It does not keep the reviewer from sharing the author's blind spots, because both are the same model. With cross-host review on, the reviewer runs on the other host: Codex reviews what Claude wrote, and Claude reviews what Codex wrote.
+`ultragoal` has the finished work reviewed in a fresh context, which keeps the reviewer from inheriting the author's reasoning. It does not keep the reviewer from sharing the author's blind spots, because both are the same model. With cross-host review on, the reviewer runs on the other host: Codex reviews what Claude wrote, and Claude reviews what Codex wrote.
 
 **When it is on.** Resolve [execution configuration](EXECUTION-CONFIG.md) before creating a ledger, including request, project, personal and legacy fe-context settings. Effective `crossReview: preferred` enables this policy; `off` means the ordinary in-session review. A legacy `required` value resolves to `preferred` with a warning, and the report repeats that warning. At `init`, pass `crossReview: {authorHost: "<this host>", mode: "<effective mode>"}`, with `claude` or `codex` as the host name. The declaration is bound to the plan hash, so a ledger keeps the mode it started with until it closes.
 
@@ -43,29 +43,29 @@ Work continues on one host when the other is out of quota or not installed, and 
 ```sh
 # author is Claude — reviewer is Codex
 codex exec --sandbox read-only --skip-git-repo-check \
-  -o .omj/goals/<slug>/reviews/<goalId|final>-pass<n>.out.md "<prompt>" < /dev/null
+  -o .omj/goals/<slug>/reviews/final-pass<n>.out.md "<prompt>" < /dev/null
 
 # author is Codex — reviewer is Claude
 claude -p --agent oh-my-joy:critic "<prompt>" \
-  > .omj/goals/<slug>/reviews/<goalId|final>-pass<n>.out.md
+  > .omj/goals/<slug>/reviews/final-pass<n>.out.md
 ```
 
 Close the reviewer's standard input (`< /dev/null`): `codex exec` reads more prompt from an open stdin, so a background call whose stdin stays open prints `Reading additional input from stdin...` and waits there instead of reviewing. A started call logs its `session id:` line within seconds; check for it before waiting on the output file.
 
-The prompt carries what the in-session reviewer gets and nothing more: the absolute path of the critic contract (`agents/critic.md` in the installed plugin), the mode, the paths of `brief.md`, the `.files` list and the `.diff`, the goal under review, and on a repeat pass the path of the previous output plus the delta. It does not say what to leave unflagged, cap a severity, or argue for the plan. The author does not edit the output file.
+The prompt carries what the in-session reviewer gets and nothing more: the absolute path of the critic contract (`agents/critic.md` in the installed plugin), the mode, the paths of `brief.md`, the `.files` list and the `.diff`, and on a repeat pass the path of the previous output plus the delta. It does not say what to leave unflagged, cap a severity, or argue for the plan. The author does not edit the output file.
 
 **Recording.** Map severity as usual — no 🔴 and no BLOCK is `pass` — and record the review with the reviewer's host and its output file:
 
 ```json
-{"expectedRevision": 7, "scope": {"goalId": "g1"}, "reviewer": "codex:critic", "reviewerHost": "codex",
- "output": "reviews/g1-pass1.out.md", "verdict": "fail", "summary": "..."}
+{"expectedRevision": 7, "scope": "final", "reviewer": "codex:critic", "reviewerHost": "codex",
+ "output": "reviews/final-pass1.out.md", "verdict": "fail", "summary": "..."}
 ```
 
 The helper hashes the output file into the ledger and rechecks the hash on every later read. With the declaration on, it accepts a review only when another host wrote it, or when it carries a `fallbackReason`. The `reviewer` and `summary` strings are the author's words; the output file is the reviewer's.
 
-**The loop is the ordinary one.** A 🔴 or BLOCK is `fail`: fix it, re-verify, and run the next pass on the other host with the previous findings and the delta. A 🔴 is fixed, not argued away, because the author is the one recording the verdict. A 🟡 keeps its ordinary disposition, accepted or rejected with a reason. Three failing reviews of one goal block it as review not converging.
+**The loop is the ordinary one.** A 🔴 or BLOCK is `fail`: fix it, re-verify, and run the next pass on the other host with the previous findings and the delta. A 🔴 is fixed, not argued away, because the author is the one recording the verdict. A 🟡 keeps its ordinary disposition, accepted or rejected with a reason. After three failing reviews the run stops with the ledger open, as review not converging. A schema v2 or v3 ledger keeps its review per goal, with `{"goalId": "<id>"}` as the scope in place of `"final"`.
 
-**When the other host cannot run.** A missing CLI, an expired login, an exhausted quota, a non-zero exit, or an empty output file counts as unavailable after one retry. The fallback is never silent: review with the in-session `critic` exactly as the ordinary review step does, and record the review with `fallbackReason` set to what failed (the command and its error, for example `codex exec exited 1: usage limit reached`) and without `reviewerHost` or `output`. Try the other host again on the next review pass; a quota that ran out on one goal may be back for the next. The completion report lists every review that fell back, with its reason, on its own line, so a reader never takes a same-host reading for a cross-host one.
+**When the other host cannot run.** A missing CLI, an expired login, an exhausted quota, a non-zero exit, or an empty output file counts as unavailable after one retry. The fallback is never silent: review with the in-session `critic` exactly as the ordinary review step does, and record the review with `fallbackReason` set to what failed (the command and its error, for example `codex exec exited 1: usage limit reached`) and without `reviewerHost` or `output`. Try the other host again on the next review pass; a quota that ran out on one pass may be back for the next. The completion report lists every review that fell back, with its reason, on its own line, so a reader never takes a same-host reading for a cross-host one.
 
 **When the author host runs out.** The ledger is the same on both hosts, so the other host can take over: run `ultragoal resume <slug>` there, in the same worktree. The host that resumes is now the author of what it writes, so it passes `authorHost: "<this host>"` on each `review`, and the helper judges the reviewer against that host. If the first host is still unavailable, its review falls back by the same rule.
 

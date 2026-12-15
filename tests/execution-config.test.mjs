@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { resolveConfig, loadConfig, executionRoute, dispatchCapacity } from '../scripts/execution-config.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { resolveConfig, loadConfig, dispatchCapacity } from '../scripts/execution-config.mjs';
 
 test('request overrides project and personal settings without losing the other host model', () => {
   const result = resolveConfig({ personal: { crossReview: 'preferred', maxWorkers: 3, models: { codex: 'chosen' } }, project: { maxWorkers: 2, models: { claude: 'available' } }, request: { maxWorkers: 1 } });
@@ -76,29 +78,6 @@ test('reads isolated user and project configuration and diagnoses malformed JSON
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test('the playbook route requires every countable fact; approved plans and resumes retain their contracts', () => {
-  const facts = { clearGoal: true, noSensitiveChange: true, noPublicContractChange: true, noExternalWrite: true, deliverables: 1, targetFiles: 5 };
-  assert.equal(executionRoute(facts), 'playbook');
-  assert.equal(executionRoute({ ...facts, targetFiles: 0 }), 'playbook');
-  for (const key of Object.keys(facts)) {
-    assert.equal(executionRoute({ ...facts, [key]: false }), 'plan', `${key}: false`);
-    const { [key]: _omitted, ...missing } = facts;
-    assert.equal(executionRoute(missing), 'plan', `${key} missing`);
-  }
-  assert.equal(executionRoute({ ...facts, deliverables: 2 }), 'plan');
-  assert.equal(executionRoute({ ...facts, targetFiles: 6 }), 'plan');
-  assert.equal(executionRoute({ ...facts, targetFiles: '3' }), 'plan');
-  assert.equal(executionRoute({ ...facts, targetFiles: -1 }), 'plan');
-  assert.equal(executionRoute({ ...facts, targetFiles: 2.5 }), 'plan');
-  assert.equal(executionRoute({ ...facts, boundedLocalChange: false, knownVerification: false, singleHost: false }), 'playbook', 'retired facts are ignored');
-  assert.equal(executionRoute({}), 'plan');
-  assert.equal(executionRoute({ ...facts, explicitPlanning: true }), 'plan');
-  assert.equal(executionRoute({ ...facts, approvedPlan: true }), 'planned');
-  assert.equal(executionRoute({ ...facts, resume: true }), 'resume');
-  const legacyDirect = Object.fromEntries(['clearGoal', 'boundedLocalChange', 'knownVerification', 'singleHost', 'noPublicContractChange', 'noSensitiveChange', 'noExternalWrite'].map((key) => [key, true]));
-  assert.equal(executionRoute(legacyDirect), 'plan', 'the 1.5 direct facts alone no longer skip planning');
-});
-
 test('capacity includes reviewers, starting and uncertain workers until confirmed stopped', () => {
   const active = [{ id: 'implementer', state: 'running' }, { id: 'reviewer', state: 'unknown' }];
   assert.equal(dispatchCapacity({ maxWorkers: 2, active }), 0);
@@ -106,4 +85,30 @@ test('capacity includes reviewers, starting and uncertain workers until confirme
   assert.equal(dispatchCapacity({ maxWorkers: 2, active: [{ id: 'done', state: 'waiting' }] }), 1);
   assert.equal(dispatchCapacity({ maxWorkers: 2, active: [{ id: 'done', state: 'stopped' }] }), 2);
   assert.throws(() => dispatchCapacity({ maxWorkers: 2, active: [active[0], active[0]] }), /duplicate/);
+});
+
+test('rejects the removed --route verb', () => {
+  const script = fileURLToPath(new URL('../scripts/execution-config.mjs', import.meta.url));
+  const facts = { clearGoal: true, noSensitiveChange: true, noPublicContractChange: true, noExternalWrite: true, deliverables: 1, targetFiles: 1 };
+  const result = spawnSync('node', [script, '--route'], { input: JSON.stringify(facts), encoding: 'utf8' });
+  assert.equal(result.status, 1, 'the route verb no longer answers');
+  assert.match(result.stderr, /usage: node execution-config\.mjs \[--check\|--resolve\|--capacity\]/);
+  assert.equal(result.stdout, '');
+});
+
+test('resolve reads empty stdin as no overrides', () => {
+  const script = fileURLToPath(new URL('../scripts/execution-config.mjs', import.meta.url));
+  const cwd = mkdtempSync(path.join(tmpdir(), 'omj-config-empty-'));
+  try {
+    const call = (verb, input) => spawnSync('node', [script, verb], { input, encoding: 'utf8', cwd });
+    const braces = call('--resolve', '{}');
+    assert.equal(braces.status, 0, braces.stderr);
+    const empty = call('--resolve', '');
+    assert.equal(empty.status, 0, 'empty stdin means no overrides: ' + empty.stderr);
+    assert.equal(empty.stdout, braces.stdout);
+    assert.equal(call('--resolve', ' \n').stdout, braces.stdout, 'whitespace alone is empty too');
+    assert.equal(call('--capacity', '').status, 1, 'capacity still needs its input');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });

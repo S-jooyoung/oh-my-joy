@@ -1,6 +1,7 @@
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,7 @@ import { repoPath } from './helpers/repo.mjs';
 const SCRIPT = repoPath('scripts', 'goal-state.mjs');
 const V2_SCRIPT = repoPath('tests', 'fixtures', 'goal-state-v2.mjs');
 const V15_SCRIPT = repoPath('tests', 'fixtures', 'goal-state-v1.5.mjs');
+const V3_SCRIPT = repoPath('tests', 'fixtures', 'goal-state-v3.mjs');
 const roots = [];
 after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
 
@@ -54,14 +56,21 @@ function init(root, options = {}) {
   return run(root, 'init', { brief: '# Approved plan\n', goals: options.goals ?? goals(options.second) });
 }
 
-function passGoal(root, revision, goalId, argv = ['node', '-e', 'console.log("verified")']) {
+// A schema v3 ledger (written by the 2.1.0 helper) keeps an independent review per goal.
+function initV3(root, options = {}) {
+  return run(root, 'init', { brief: '# Approved plan\n', goals: options.goals ?? goals(options.second) }, 'demo', V3_SCRIPT);
+}
+
+function passGoal(root, revision, goalId, argv = ['node', '-e', 'console.log("verified")'], { review = false } = {}) {
   let result = run(root, 'start', { expectedRevision: revision, goalId });
   assert.equal(result.code, 0, result.stderr);
   result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId }, argv });
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.json.exitCode, 0);
-  result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId }, reviewer: 'independent-reviewer', verdict: 'pass', summary: 'No blocking findings.' });
-  assert.equal(result.code, 0, result.stderr);
+  if (review) {
+    result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId }, reviewer: 'independent-reviewer', verdict: 'pass', summary: 'No blocking findings.' });
+    assert.equal(result.code, 0, result.stderr);
+  }
   const criterion = goalId === 'G1' ? 'first behavior works' : 'second behavior works';
   result = run(root, 'complete', { expectedRevision: result.json.revision, goalId, acceptanceEvidence: [{ criterion, evidence: `${goalId} observed in ${result.json.artifact}` }] });
   assert.equal(result.code, 0, result.stderr);
@@ -83,7 +92,7 @@ describe('goal-state durable lifecycle', () => {
     assert.equal(created.code, 0, created.stderr);
     const snapshotPath = path.join(root, '.omj/goals/demo/goals.json');
     const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
-    assert.equal(snapshot.schemaVersion, 3);
+    assert.equal(snapshot.schemaVersion, 4);
     assert.match(snapshot.planHash, /^[0-9a-f]{64}$/);
     assert.equal(snapshot.identity.worktreeRoot, git(root, 'rev-parse', '--show-toplevel'));
 
@@ -109,7 +118,6 @@ describe('goal-state durable lifecycle', () => {
     result = run(root, 'start', { expectedRevision: result.json.revision, goalId: 'R1' });
     result = run(root, 'evidence', { expectedRevision: result.json.revision, scope: { goalId: 'R1' }, summary: 'Inspected the source files.', acceptance: ['Named app.txt as the source.'] });
     assert.equal(result.code, 0, result.stderr);
-    result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'R1' }, reviewer: 'reviewer', verdict: 'pass', summary: 'Report is supported.' });
     result = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'R1', acceptanceEvidence: [{ criterion: 'sources are named', evidence: 'app.txt is cited by the report artifact' }] });
     assert.equal(result.code, 0, result.stderr);
   });
@@ -301,10 +309,6 @@ describe('goal-state evidence freshness', () => {
 
     writeFileSync(path.join(root, 'app.txt'), 'base\n');
     result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv: check });
-    let missingReview = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'G1', acceptanceEvidence });
-    assert.equal(missingReview.code, 1);
-    assert.match(missingReview.stderr, /review pass/);
-    result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'reviewer', verdict: 'pass', summary: 'Review passed.' });
     writeFileSync(path.join(root, 'app.txt'), 'dirty\n');
     rejected = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'G1', acceptanceEvidence });
     assert.equal(rejected.code, 1);
@@ -337,7 +341,6 @@ describe('goal-state evidence freshness', () => {
     result = run(root, 'start', { expectedRevision: result.json.revision, goalId: 'G1' });
     const argv = ['node', '-e', `process.exit(require('node:fs').readFileSync(${JSON.stringify(switchFile)},'utf8') === 'pass' ? 0 : 9)`];
     result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv });
-    result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'reviewer', verdict: 'pass', summary: 'Reviewed.' });
     writeFileSync(switchFile, 'fail');
     result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv });
     assert.equal(result.json.exitCode, 9);
@@ -347,9 +350,20 @@ describe('goal-state evidence freshness', () => {
     rmSync(switchFile, { force: true });
   });
 
+  it('lets a later failing final review override an earlier pass at the same fingerprint', () => {
+    const root = makeRepo();
+    let revision = passGoal(root, init(root, { second: false }).json.revision, 'G1');
+    revision = run(root, 'verify', { expectedRevision: revision, scope: 'final', argv: ['node', '-e', 'process.exit(0)'] }).json.revision;
+    revision = run(root, 'review', { expectedRevision: revision, scope: 'final', reviewer: 'reviewer-1', verdict: 'pass', summary: 'Initially clear.' }).json.revision;
+    revision = run(root, 'review', { expectedRevision: revision, scope: 'final', reviewer: 'reviewer-2', verdict: 'fail', summary: 'Found a blocking regression.' }).json.revision;
+    const closed = run(root, 'close', { expectedRevision: revision });
+    assert.equal(closed.code, 1);
+    assert.match(closed.stderr, /failed, or stale final independent review pass/);
+  });
+
   it('lets a later failing review override an earlier pass at the same fingerprint', () => {
     const root = makeRepo();
-    let result = init(root, { second: false });
+    let result = initV3(root, { second: false });
     result = run(root, 'start', { expectedRevision: result.json.revision, goalId: 'G1' });
     result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv: ['node', '-e', 'process.exit(0)'] });
     result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'reviewer-1', verdict: 'pass', summary: 'Initially clear.' });
@@ -405,8 +419,8 @@ async function waitGone(pid, ms) {
 
 describe('goal-state final review reuse, timeouts, and flaky reporting', () => {
   function completeSingle(root) {
-    let result = init(root, { second: false });
-    const revision = passGoal(root, result.json.revision, 'G1');
+    let result = initV3(root, { second: false });
+    const revision = passGoal(root, result.json.revision, 'G1', undefined, { review: true });
     result = run(root, 'verify', { expectedRevision: revision, scope: 'final', argv: ['node', '-e', 'process.exit(0)'] });
     assert.equal(result.code, 0, result.stderr);
     return result.json.revision;
@@ -422,9 +436,9 @@ describe('goal-state final review reuse, timeouts, and flaky reporting', () => {
     assert.equal(run(root, 'status').json.closed, true);
 
     root = makeRepo();
-    let result = init(root);
-    revision = passGoal(root, result.json.revision, 'G1');
-    revision = passGoal(root, revision, 'G2');
+    let result = initV3(root);
+    revision = passGoal(root, result.json.revision, 'G1', undefined, { review: true });
+    revision = passGoal(root, revision, 'G2', undefined, { review: true });
     revision = run(root, 'verify', { expectedRevision: revision, scope: 'final', argv: ['node', '-e', 'process.exit(0)'] }).json.revision;
     assert.match(run(root, 'close', { expectedRevision: revision, reuseGoalReview: true }).stderr, /exactly one goal/);
 
@@ -556,7 +570,6 @@ describe('goal-state final proof reuse', () => {
     writeFileSync(flag, 'pass');
     result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv });
     assert.equal(result.json.exitCode, 0);
-    result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'reviewer', verdict: 'pass', summary: 'Reviewed.' });
     result = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'G1', acceptanceEvidence: [{ criterion: 'first behavior works', evidence: 'covered by the recorded proof' }] });
     assert.equal(result.code, 0, result.stderr);
     refuses(root, { scope: 'final', argv, reuse: true }, noStablePass);
@@ -573,7 +586,6 @@ describe('goal-state final proof reuse', () => {
     result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv });
     assert.equal(result.json.stable, true);
     assert.equal(result.json.fingerprint, changed, 'both runs end on the same fingerprint');
-    result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'reviewer', verdict: 'pass', summary: 'Reviewed.' });
     result = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'G1', acceptanceEvidence: [{ criterion: 'first behavior works', evidence: 'covered by the recorded proof' }] });
     assert.equal(result.code, 0, result.stderr);
     refuses(root, { scope: 'final', argv, reuse: true }, noStablePass);
@@ -670,7 +682,7 @@ describe('goal-state schema v2 compatibility', () => {
     assert.equal(status.code, 0, status.stderr);
     assert.equal(status.json.snapshotStatus, 'ok');
     assert.equal(status.json.schemaVersion, 2);
-    const derivedKeys = Object.keys(status.json).filter((key) => !['snapshotStatus', 'flakyChecks'].includes(key)).sort();
+    const derivedKeys = Object.keys(status.json).filter((key) => !['snapshotStatus', 'flakyChecks', 'elapsedSeconds'].includes(key)).sort();
     assert.deepEqual(derivedKeys, Object.keys(written).sort());
 
     result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'independent-reviewer', verdict: 'pass', summary: 'No blocking findings.' });
@@ -693,14 +705,11 @@ describe('goal-state schema v2 compatibility', () => {
 
 describe('goal-state cross-host review', () => {
   const crossInit = (root) => run(root, 'init', { brief: '# Approved plan\n', goals: goals(false), crossReview: { authorHost: 'claude', mode: 'preferred' } });
-  const reviewInput = (revision, extra = {}) => ({ expectedRevision: revision, scope: { goalId: 'G1' }, reviewer: 'codex:critic', verdict: 'pass', summary: 'No blocking findings.', ...extra });
+  const reviewInput = (revision, extra = {}) => ({ expectedRevision: revision, scope: 'final', reviewer: 'codex:critic', verdict: 'pass', summary: 'No blocking findings.', ...extra });
 
-  function verifiedGoal(root) {
-    let result = run(root, 'start', { expectedRevision: 1, goalId: 'G1' });
-    assert.equal(result.code, 0, result.stderr);
-    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv: ['node', '-e', 'console.log("verified")'] });
-    assert.equal(result.code, 0, result.stderr);
-    return result.json.revision;
+  // The review these tests record is the run's one review, so the goal is complete before it.
+  function completedGoal(root) {
+    return passGoal(root, 1, 'G1');
   }
 
   function writeOutput(root, name, text = '🟢 no findings\n') {
@@ -709,6 +718,23 @@ describe('goal-state cross-host review', () => {
     writeFileSync(path.join(dir, name), text);
     return `reviews/${name}`;
   }
+
+  it('v3: a cross-review ledger written by the 2.1.0 helper still records goal-scope reviews', () => {
+    const root = makeRepo();
+    let result = run(root, 'init', { brief: '# Approved plan\n', goals: goals(false), crossReview: { authorHost: 'claude', mode: 'preferred' } }, 'demo', V3_SCRIPT);
+    assert.equal(result.code, 0, result.stderr);
+    result = run(root, 'start', { expectedRevision: result.json.revision, goalId: 'G1' });
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv: ['node', '-e', 'process.exit(0)'] });
+    assert.equal(result.code, 0, result.stderr);
+    const goalReview = { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, verdict: 'pass', summary: 'No blocking findings.' };
+    const reviewed = run(root, 'review', { ...goalReview, reviewer: 'codex:critic', reviewerHost: 'codex', output: writeOutput(root, 'G1-pass1.out.md') });
+    assert.equal(reviewed.code, 0, 'a v3 ledger keeps its goal-scope review: ' + reviewed.stderr);
+    assert.equal(run(root, 'status').json.reviews[0].scope, 'G1');
+    const sameHost = run(root, 'review', { ...goalReview, expectedRevision: reviewed.json.revision, reviewer: 'critic' });
+    assert.match(sameHost.stderr, /cross-host review is preferred/);
+    result = run(root, 'complete', { expectedRevision: reviewed.json.revision, goalId: 'G1', acceptanceEvidence: [{ criterion: 'first behavior works', evidence: 'verified' }] });
+    assert.equal(result.code, 0, result.stderr);
+  });
 
   it('rejects a malformed crossReview declaration and the removed required mode at init', () => {
     for (const crossReview of [true, {}, { authorHost: 'claude' }, { authorHost: 'Claude', mode: 'preferred' }, { authorHost: 'claude', mode: 'sometimes' }, { authorHost: 'claude', mode: 'required' }, { authorHost: 'claude', mode: 'preferred', extra: 1 }]) {
@@ -722,7 +748,7 @@ describe('goal-state cross-host review', () => {
   it('records a review from another host that left its own output file', () => {
     const root = makeRepo();
     assert.equal(crossInit(root).code, 0);
-    const revision = verifiedGoal(root);
+    const revision = completedGoal(root);
     const output = writeOutput(root, 'G1-pass1.out.md');
 
     let result = run(root, 'review', reviewInput(revision));
@@ -736,20 +762,24 @@ describe('goal-state cross-host review', () => {
 
     result = run(root, 'review', reviewInput(revision, { reviewerHost: 'codex', output }));
     assert.equal(result.code, 0, result.stderr);
-    result = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'G1', acceptanceEvidence: [{ criterion: 'first behavior works', evidence: 'observed' }] });
-    assert.equal(result.code, 0, result.stderr);
 
     const status = run(root, 'status');
     assert.deepEqual(status.json.crossReview, { authorHost: 'claude', mode: 'preferred' });
     assert.equal(status.json.reviews[0].reviewerHost, 'codex');
     assert.equal(status.json.reviews[0].output, output);
     assert.match(status.json.reviews[0].outputHash, /^[0-9a-f]{64}$/);
+
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: 'final', argv: ['node', '-e', 'process.exit(0)'] });
+    assert.equal(result.code, 0, result.stderr);
+    const closed = run(root, 'close', { expectedRevision: result.json.revision });
+    assert.equal(closed.code, 0, closed.stderr);
+    assert.equal(closed.json.finalReview.reused, false, 'the cross-host final review closes the ledger');
   });
 
   it('lets preferred mode continue on one host only with a recorded reason', () => {
     const root = makeRepo();
     assert.equal(crossInit(root).code, 0);
-    const revision = verifiedGoal(root);
+    const revision = completedGoal(root);
 
     let result = run(root, 'review', reviewInput(revision, { reviewer: 'critic' }));
     assert.match(result.stderr, /cross-host review is preferred/);
@@ -761,17 +791,21 @@ describe('goal-state cross-host review', () => {
 
     result = run(root, 'review', reviewInput(revision, { reviewer: 'critic', fallbackReason: 'codex exec failed twice: usage limit reached' }));
     assert.equal(result.code, 0, result.stderr);
-    result = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'G1', acceptanceEvidence: [{ criterion: 'first behavior works', evidence: 'observed' }] });
-    assert.equal(result.code, 0, result.stderr);
     const review = run(root, 'status').json.reviews[0];
     assert.equal(review.fallbackReason, 'codex exec failed twice: usage limit reached');
     assert.equal(review.output, undefined);
+
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: 'final', argv: ['node', '-e', 'process.exit(0)'] });
+    assert.equal(result.code, 0, result.stderr);
+    const closed = run(root, 'close', { expectedRevision: result.json.revision });
+    assert.equal(closed.code, 0, closed.stderr);
+    assert.equal(closed.json.finalReview.reused, false, 'the recorded same-host fallback closes the ledger');
   });
 
   it('judges the reviewer against the host that wrote the change when another host resumes', () => {
     const root = makeRepo();
     assert.equal(crossInit(root).code, 0);
-    const revision = verifiedGoal(root);
+    const revision = completedGoal(root);
     const output = writeOutput(root, 'G1-pass1.out.md');
     let result = run(root, 'review', reviewInput(revision, { reviewer: 'codex:critic', authorHost: 'codex', reviewerHost: 'codex', output }));
     assert.match(result.stderr, /record reviewerHost \(not codex\)/);
@@ -783,7 +817,7 @@ describe('goal-state cross-host review', () => {
   it('detects a reviewer output edited after it was recorded', () => {
     const root = makeRepo();
     assert.equal(crossInit(root).code, 0);
-    const revision = verifiedGoal(root);
+    const revision = completedGoal(root);
     const output = writeOutput(root, 'G1-pass1.out.md');
     assert.equal(run(root, 'review', reviewInput(revision, { reviewerHost: 'codex', output })).code, 0);
     writeOutput(root, 'G1-pass1.out.md', '🟢 rewritten by the author\n');
@@ -807,11 +841,11 @@ describe('goal-state cross-host review', () => {
   it('leaves a plan without the declaration unchanged and hashes an output when one is given', () => {
     const root = makeRepo();
     assert.equal(init(root, { second: false }).code, 0);
-    const revision = verifiedGoal(root);
-    let result = run(root, 'review', { expectedRevision: revision, scope: { goalId: 'G1' }, reviewer: 'critic', verdict: 'fail', summary: 'Blocking finding.' });
+    const revision = completedGoal(root);
+    let result = run(root, 'review', { expectedRevision: revision, scope: 'final', reviewer: 'critic', verdict: 'fail', summary: 'Blocking finding.' });
     assert.equal(result.code, 0, result.stderr);
     const output = writeOutput(root, 'G1-pass2.out.md');
-    result = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'critic', verdict: 'pass', summary: 'Fixed.', output });
+    result = run(root, 'review', { expectedRevision: result.json.revision, scope: 'final', reviewer: 'critic', verdict: 'pass', summary: 'Fixed.', output });
     assert.equal(result.code, 0, result.stderr);
     const status = run(root, 'status');
     assert.equal(status.json.crossReview, undefined);
@@ -993,7 +1027,7 @@ describe('goal-state review cap', () => {
 
   it('refuses a fourth goal review after three failures until the goal is blocked and resumed', () => {
     const root = makeRepo();
-    let result = run(root, 'start', { expectedRevision: init(root, { second: false }).json.revision, goalId: 'G1' });
+    let result = run(root, 'start', { expectedRevision: initV3(root, { second: false }).json.revision, goalId: 'G1' });
     result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv: ['node', '-e', 'process.exit(0)'] });
     const revision = failTimes(root, result.json.revision, { goalId: 'G1' }, 3);
     refused(root, revision, { goalId: 'G1' }, /review has failed three times — block the goal/);
@@ -1072,10 +1106,8 @@ describe('goal-state expected failures', () => {
     return result.json;
   }
 
-  function reviewAndComplete(root, revision) {
-    const reviewed = run(root, 'review', { expectedRevision: revision, scope: { goalId: 'G1' }, reviewer: 'reviewer', verdict: 'pass', summary: 'Reviewed.' });
-    assert.equal(reviewed.code, 0, reviewed.stderr);
-    return run(root, 'complete', { expectedRevision: reviewed.json.revision, goalId: 'G1', acceptanceEvidence });
+  function completeGoal(root, revision) {
+    return run(root, 'complete', { expectedRevision: revision, goalId: 'G1', acceptanceEvidence });
   }
 
   it('completes a goal whose check failed as expected on the final fingerprint', () => {
@@ -1085,7 +1117,7 @@ describe('goal-state expected failures', () => {
     assert.equal(red.expect, 'fail');
     assert.equal(red.expectationMet, true);
     const green = verify(root, red.revision, { argv: passing });
-    const completed = reviewAndComplete(root, green.revision);
+    const completed = completeGoal(root, green.revision);
     assert.equal(completed.code, 0, completed.stderr);
     assert.deepEqual(run(root, 'status').json.flakyChecks, []);
   });
@@ -1095,7 +1127,7 @@ describe('goal-state expected failures', () => {
     const red = verify(root, started(root), { argv: passing, expect: 'fail' });
     assert.equal(red.expectationMet, false);
     const green = verify(root, red.revision, { argv: ['node', '-e', 'console.log("goal check")'] });
-    const completed = reviewAndComplete(root, green.revision);
+    const completed = completeGoal(root, green.revision);
     assert.equal(completed.code, 1);
     assert.match(completed.stderr, /missing, failed, or stale/);
   });
@@ -1109,7 +1141,7 @@ describe('goal-state expected failures', () => {
     assert.notEqual(missing.exitCode, 0);
     assert.equal(missing.expectationMet, false);
     const green = verify(root, missing.revision, { argv: passing });
-    const completed = reviewAndComplete(root, green.revision);
+    const completed = completeGoal(root, green.revision);
     assert.equal(completed.code, 1);
     assert.match(completed.stderr, /missing, failed, or stale/);
   });
@@ -1117,7 +1149,7 @@ describe('goal-state expected failures', () => {
   it('does not complete a goal on expected failures alone', () => {
     const root = makeRepo();
     const red = verify(root, started(root), { argv: failing, expect: 'fail' });
-    const completed = reviewAndComplete(root, red.revision);
+    const completed = completeGoal(root, red.revision);
     assert.equal(completed.code, 1);
     assert.match(completed.stderr, /missing, failed, or stale/);
   });
@@ -1143,7 +1175,7 @@ describe('goal-state expected failures', () => {
     const relabeled = verify(root, revision, { argv: failing, expect: 'fail' });
     assert.equal(relabeled.expectationMet, true);
     revision = verify(root, relabeled.revision, { argv: passing }).revision;
-    const completed = reviewAndComplete(root, revision);
+    const completed = completeGoal(root, revision);
     assert.equal(completed.code, 1);
     assert.match(completed.stderr, /missing, failed, or stale/);
   });
@@ -1157,7 +1189,7 @@ describe('goal-state expected failures', () => {
     let revision = verify(root, started(root), { argv, expect: 'fail' }).revision;
     writeFileSync(flag, 'pass');
     revision = verify(root, revision, { argv }).revision;
-    const completed = reviewAndComplete(root, revision);
+    const completed = completeGoal(root, revision);
     assert.equal(completed.code, 0, completed.stderr);
     const reused = run(root, 'verify', { expectedRevision: completed.json.revision, scope: 'final', argv, reuse: true });
     assert.equal(reused.code, 1);
@@ -1179,10 +1211,164 @@ describe('goal-state expected failures', () => {
     let revision = started(root);
     revision = verify(root, revision, { argv: failing, expect: 'fail' }).revision;
     revision = verify(root, revision, { argv: passing }).revision;
-    const completed = reviewAndComplete(root, revision);
+    const completed = completeGoal(root, revision);
     assert.equal(completed.code, 0, completed.stderr);
     const reused = run(root, 'verify', { expectedRevision: completed.json.revision, scope: 'final', argv: failing, reuse: true });
     assert.equal(reused.code, 1);
     assert.match(reused.stderr, /no stable pass of this command on the current fingerprint/);
+  });
+});
+
+describe('goal-state schema v4: one independent review per run', () => {
+  const evidence = [{ criterion: 'first behavior works', evidence: 'observed in the recorded proof' }];
+  const pass = ['node', '-e', 'process.exit(0)'];
+  const elapsed = (value, label) => assert.ok(Number.isInteger(value) && value >= 0, label + ' reports elapsedSeconds');
+
+  function proved(root) {
+    let result = init(root, { second: false });
+    assert.equal(result.code, 0, result.stderr);
+    result = run(root, 'start', { expectedRevision: result.json.revision, goalId: 'G1' });
+    assert.equal(result.code, 0, result.stderr);
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv: pass });
+    assert.equal(result.code, 0, result.stderr);
+    return result.json;
+  }
+
+  it('v4: the 2.1.0 helper refuses a ledger the current helper created', () => {
+    const root = makeRepo();
+    assert.equal(init(root, { second: false }).code, 0);
+    const old = run(root, 'status', undefined, 'demo', V3_SCRIPT);
+    assert.equal(old.code, 1, 'an older helper does not operate on a v4 ledger');
+    assert.match(old.stderr, /unsupported ledger schema version: 4/);
+  });
+
+  it('v4: completes a goal on proof alone and refuses a goal-scope review', () => {
+    const root = makeRepo();
+    const proof = proved(root);
+    const refused = run(root, 'review', { expectedRevision: proof.revision, scope: { goalId: 'G1' }, reviewer: 'critic-agent', verdict: 'pass', summary: 'No blocking findings.' });
+    assert.equal(refused.code, 1, 'a goal-scope review is refused on a schema v4 ledger');
+    assert.match(refused.stderr, /a schema v4 ledger records one independent review, at scope "final"/);
+    assert.equal(run(root, 'status').json.revision, proof.revision, 'the refusal appends nothing');
+    const completed = run(root, 'complete', { expectedRevision: proof.revision, goalId: 'G1', acceptanceEvidence: evidence });
+    assert.equal(completed.code, 0, completed.stderr);
+    const status = run(root, 'status').json;
+    assert.equal(status.schemaVersion, 4);
+    assert.equal(status.goals[0].status, 'complete');
+    assert.equal(status.goals[0].completion.proofArtifact, proof.artifact);
+    assert.equal('reviewArtifact' in status.goals[0].completion, false, 'a v4 completion binds no review');
+  });
+
+  it('v4: closes only on a passing final review and refuses reuseGoalReview', () => {
+    const root = makeRepo();
+    const proof = proved(root);
+    let result = run(root, 'complete', { expectedRevision: proof.revision, goalId: 'G1', acceptanceEvidence: evidence });
+    assert.equal(result.code, 0, result.stderr);
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: 'final', argv: pass });
+    assert.equal(result.code, 0, result.stderr);
+    let closed = run(root, 'close', { expectedRevision: result.json.revision });
+    assert.equal(closed.code, 1);
+    assert.match(closed.stderr, /final independent review/);
+    closed = run(root, 'close', { expectedRevision: result.json.revision, reuseGoalReview: true });
+    assert.equal(closed.code, 1);
+    assert.match(closed.stderr, /reuseGoalReview is a schema v3 option; a schema v4 ledger closes on its final review/);
+    result = run(root, 'review', { expectedRevision: result.json.revision, scope: 'final', reviewer: 'critic-agent', verdict: 'fail', summary: 'Blocking finding.' });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(run(root, 'close', { expectedRevision: result.json.revision }).stderr, /final independent review/);
+    result = run(root, 'review', { expectedRevision: result.json.revision, scope: 'final', reviewer: 'critic-agent', verdict: 'pass', summary: 'Fixed.' });
+    assert.equal(result.code, 0, result.stderr);
+    closed = run(root, 'close', { expectedRevision: result.json.revision });
+    assert.equal(closed.code, 0, closed.stderr);
+    assert.deepEqual(closed.json.finalReview, { artifact: result.json.artifact, reused: false });
+    assert.equal(run(root, 'status').json.closed, true);
+  });
+
+  // A hand-edited ledger: the event is well formed, so only the v4 rule under test can refuse it.
+  const forge = (root, revision, event) => appendFileSync(path.join(root, '.omj/goals/demo/ledger.jsonl'), JSON.stringify({ seq: revision + 1, ts: new Date().toISOString(), ...event }) + '\n');
+
+  it('v4: rejects a forged goal-scope review event on replay', () => {
+    const root = makeRepo();
+    const proof = proved(root);
+    const body = JSON.stringify({ reviewer: 'forged', verdict: 'pass' });
+    writeFileSync(path.join(root, '.omj/goals/demo/evidence/forged-review.json'), body);
+    forge(root, proof.revision, { type: 'review_recorded', review: { scope: 'G1', reviewer: 'forged', verdict: 'pass', summary: 'forged', artifact: 'evidence/forged-review.json', artifactHash: createHash('sha256').update(body).digest('hex'), fingerprint: proof.fingerprint } });
+    const status = run(root, 'status');
+    assert.equal(status.code, 1, 'a goal-scope review is not replayed on a v4 ledger');
+    assert.match(status.stderr, /has a goal scope on a schema v4 ledger/);
+  });
+
+  it('v4: rejects a forged completion that carries a review artifact on replay', () => {
+    const root = makeRepo();
+    const proof = proved(root);
+    forge(root, proof.revision, { type: 'goal_completed', goalId: 'G1', completion: { fingerprint: proof.fingerprint, proofArtifact: proof.artifact, reviewArtifact: 'evidence/forged-review.json', acceptanceEvidence: [{ criterion: 'first behavior works', evidence: 'forged' }] } });
+    const status = run(root, 'status');
+    assert.equal(status.code, 1, 'a v4 completion binds no review');
+    assert.match(status.stderr, /goal_completed at seq \d+ lacks matching proof/);
+  });
+
+  it('v4: rejects a forged close that reuses a goal review on replay', () => {
+    const root = makeRepo();
+    const proof = proved(root);
+    let result = run(root, 'complete', { expectedRevision: proof.revision, goalId: 'G1', acceptanceEvidence: evidence });
+    assert.equal(result.code, 0, result.stderr);
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: 'final', argv: pass });
+    assert.equal(result.code, 0, result.stderr);
+    forge(root, result.json.revision, { type: 'plan_closed', fingerprint: result.json.fingerprint, finalReview: { reused: true } });
+    const status = run(root, 'status');
+    assert.equal(status.code, 1, 'a v4 ledger closes only on its final review');
+    assert.match(status.stderr, /plan_closed at seq \d+ lacks final proof\/review/);
+  });
+
+  it('v4: reports elapsed seconds in status, verify, review, and complete', () => {
+    const root = makeRepo();
+    const proof = proved(root);
+    elapsed(proof.elapsedSeconds, 'verify');
+    let result = run(root, 'complete', { expectedRevision: proof.revision, goalId: 'G1', acceptanceEvidence: evidence });
+    assert.equal(result.code, 0, result.stderr);
+    elapsed(result.json.elapsedSeconds, 'complete');
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: 'final', argv: pass, reuse: true });
+    assert.equal(result.code, 0, result.stderr);
+    elapsed(result.json.elapsedSeconds, 'a reused verify');
+    result = run(root, 'review', { expectedRevision: result.json.revision, scope: 'final', reviewer: 'critic-agent', verdict: 'pass', summary: 'Clear.' });
+    assert.equal(result.code, 0, result.stderr);
+    elapsed(result.json.elapsedSeconds, 'review');
+    elapsed(run(root, 'status').json.elapsedSeconds, 'status');
+    const snapshot = JSON.parse(readFileSync(path.join(root, '.omj/goals/demo/goals.json'), 'utf8'));
+    assert.equal('elapsedSeconds' in snapshot, false, 'the snapshot stores no elapsed time');
+    const closed = run(root, 'close', { expectedRevision: result.json.revision });
+    assert.equal(closed.code, 0, closed.stderr);
+    const events = readFileSync(path.join(root, '.omj/goals/demo/ledger.jsonl'), 'utf8').trimEnd().split('\n').map((line) => JSON.parse(line));
+    const frozen = Math.max(0, Math.floor((Date.parse(events.at(-1).ts) - Date.parse(events[0].ts)) / 1000));
+    assert.equal(events.at(-1).type, 'plan_closed');
+    assert.equal(run(root, 'status').json.elapsedSeconds, frozen, 'a closed ledger stops the clock at plan_closed');
+  });
+});
+
+describe('goal-state schema v3 compatibility', () => {
+  it('v3: a ledger written by the 2.1.0 helper still reviews every goal', () => {
+    const root = makeRepo();
+    const argv = ['node', '-e', 'process.exit(0)'];
+    const acceptanceEvidence = [{ criterion: 'first behavior works', evidence: 'verified' }];
+    let result = run(root, 'init', { brief: '# Approved plan\n', goals: goals(false) }, 'demo', V3_SCRIPT);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(run(root, 'status').json.schemaVersion, 3);
+    result = run(root, 'start', { expectedRevision: result.json.revision, goalId: 'G1' });
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, argv });
+    assert.equal(result.code, 0, result.stderr);
+    const missingReview = run(root, 'complete', { expectedRevision: result.json.revision, goalId: 'G1', acceptanceEvidence });
+    assert.equal(missingReview.code, 1, 'a v3 ledger still needs an independent review pass before complete');
+    assert.match(missingReview.stderr, /independent review pass for G1 \(a schema v3 ledger reviews every goal before complete\)/);
+    const reviewed = run(root, 'review', { expectedRevision: result.json.revision, scope: { goalId: 'G1' }, reviewer: 'critic-agent', verdict: 'pass', summary: 'No blocking findings.' });
+    assert.equal(reviewed.code, 0, reviewed.stderr);
+    result = run(root, 'complete', { expectedRevision: reviewed.json.revision, goalId: 'G1', acceptanceEvidence });
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(run(root, 'status').json.goals[0].completion.reviewArtifact, reviewed.json.artifact);
+    result = run(root, 'verify', { expectedRevision: result.json.revision, scope: 'final', argv, reuse: true });
+    assert.equal(result.code, 0, result.stderr);
+    const closed = run(root, 'close', { expectedRevision: result.json.revision, reuseGoalReview: true });
+    assert.equal(closed.code, 0, closed.stderr);
+    assert.equal(closed.json.finalReview.reused, true);
+    const old = run(root, 'status', undefined, 'demo', V3_SCRIPT);
+    assert.equal(old.json.closed, true);
+    assert.equal(old.json.snapshotStatus, 'ok', 'the 2.1.0 helper reads the snapshot the new helper wrote as unchanged');
   });
 });

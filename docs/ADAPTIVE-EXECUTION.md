@@ -4,22 +4,20 @@ OMJ keeps one execution entry: `/oh-my-joy:ultragoal` in Claude and `$oh-my-joy:
 
 ## Route before editing
 
-Run the installed `scripts/execution-config.mjs --resolve` with a JSON object of explicit task configuration overrides on stdin (use `{}` when none). Read the effective values, their sources, and warnings, and repeat each warning in the report's `Your move`: a `required` cross-host declaration now resolves to `preferred` with a warning, and the user should see that the review got weaker rather than discover it later.
+Choose the route from what inspection establishes, in this order. A read-only host mode remains read-only on every route: present the work through its approval surface instead of attempting edits.
 
-Read [the principles index](principles/INDEX.md) when the run starts. Then run `scripts/execution-config.mjs --route` with observed facts on stdin. A read-only host mode remains read-only on every route: present the work through its approval surface instead of attempting edits. Set a fact only after inspection establishes it; an omitted fact is not true.
+- Resuming a named existing ledger takes the planned route and preserves that ledger's original completion contract.
+- A plan the user already approved takes the planned route and runs without another gate.
+- An explicit request for an interview or a plan keeps that gate.
+- Anything else takes the `playbook` route only when all of these hold: the goal is clear; the change is not sensitive (sensitive changes include authentication, authorization, money, destructive data operations, migrations and concurrency control); it changes no public contract; it writes nothing outside the repository; the user asked for one deliverable; and it changes or creates five or fewer files, tests included. Otherwise it goes to planning.
 
-- `resume`: resuming a named existing ledger; preserve its original completion contract.
-- `approvedPlan`: a plan already approved by the user; execute it without another gate.
-- `explicitPlanning`: the user explicitly requested an interview or plan; preserve that gate.
-- `clearGoal`, `noSensitiveChange`, `noPublicContractChange`, `noExternalWrite`: booleans. Sensitive changes include authentication, authorization, money, destructive data operations, migrations and concurrency control.
-- `deliverables`: how many separate results the user asked for, as an integer.
-- `targetFiles`: how many files the work will change or create, tests included, as an integer.
+A fact that inspection has not established counts against the playbook route, so approval appears exactly when the work is risky, has two or more deliverables, or touches six or more files. A raw request to merge or publish never becomes local-write authority.
 
-The helper returns `resume`, `planned`, `plan`, or `playbook`. It returns `playbook` only when all four booleans are true, `deliverables` is 1, and `targetFiles` is 5 or fewer, so approval appears exactly when the work is risky, has two or more deliverables, or touches six or more files. A raw request to merge or publish never becomes local-write authority.
+The playbook route reads no execution configuration: it spawns no workers and its one review is the in-session `critic`; cross-host review applies to planned runs, whose ledger records the reviewer. A planned run resolves [execution configuration](EXECUTION-CONFIG.md) before `init` — the installed `scripts/execution-config.mjs --resolve` with a JSON object of explicit task configuration overrides on stdin (`{}` when none) — reads [the principles index](principles/INDEX.md) when it starts, and repeats each configuration warning in the report's `Your move`: a `required` cross-host declaration now resolves to `preferred` with a warning, and the user should see that the review got weaker rather than discover it later.
 
 ## Playbook route
 
-Pick the playbook type — bug fix, feature, refactor, or investigation — and read `docs/playbooks/<type>.md` beside this document, then the principle detail files it lists that apply. When no type fits, work that edits files is `feature` and anything else is `investigation`. The lead runs the playbook inline: it creates no ledger, asks no question, spawns no implementer, and follows the implementer's context, minimal-change, diagnostic, and reporting rules itself.
+Pick the playbook type — bug fix, feature, refactor, or investigation — and read `docs/playbooks/<type>.md` beside this document, then the principle detail files it lists that apply. When no type fits, work that edits files is `feature` and anything else is `investigation`. The lead runs the playbook inline: it creates no ledger, asks no question, spawns no implementer, and follows the implementer contract's Done means, Blockers, and Completion report sections itself.
 
 Review exactly as the playbook's `Review` section says, handing the reviewer the files it names under `.omj/review/`; the verdict and each 🟡, shortened to at most three lines, appear only in the report's How it was checked, not in a section of their own. Fix every 🔴 and get a new review in a fresh context. After three failing reviews, stop and report both positions instead of a fourth round, because no helper counts reviews on this route.
 

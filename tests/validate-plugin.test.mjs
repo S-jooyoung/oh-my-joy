@@ -54,7 +54,7 @@ const VALID_CODEX_PLUGIN = {
 };
 
 const WORKFLOW_SKILLS = ['deep-interview', 'ralplan', 'ultragoal', 'verify', 'setup', 'ship'];
-const ROLE_SKILLS = ['critic', 'implementer', 'design-qa'];
+const ROLE_SKILLS = ['critic', 'implementer'];
 
 function validSkill(name) {
   let body = 'Follow the provider-neutral workflow contract.\n';

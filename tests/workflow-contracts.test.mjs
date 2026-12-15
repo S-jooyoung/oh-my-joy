@@ -144,15 +144,12 @@ describe('portable planning and goal workflow', () => {
     assert.match(ralplan, /an in-process, in-memory rate limit is not/);
   });
 
-  it('goal reviews pass without a 🔴 and leave accepted 🟡 changes to the final review', () => {
+  it('the final review passes without a 🔴 and records its 🟡', () => {
     for (const file of ['commands/ultragoal.md', 'skills/ultragoal/SKILL.md', 'docs/EXECUTION-HANDOFF.md']) {
       const body = readRepoFile(file);
       assert.match(body, /no 🔴 and no BLOCK/, `${file} maps the verdict by severity`);
-      assert.match(body, /after (the goal is complete|all goals are complete|every goal is complete)/, `${file} applies accepted 🟡 changes after completion`);
     }
     assert.match(readRepoFile('commands/ultragoal.md'), /every goal's acceptance criteria and the full diff/);
-    assert.match(readRepoFile('commands/ultragoal.md'), /before final proof, and only in files owned by completed change goals/);
-    assert.match(readRepoFile('commands/ultragoal.md'), /re-read each goal review artifact, apply any accepted 🟡 not yet in the diff/);
     for (const file of ['commands/ultragoal.md', 'skills/ultragoal/SKILL.md']) assert.match(readRepoFile(file), /raised by the final review is recorded, not fixed/, file);
     assert.match(readRepoFile('agents/critic.md'), /any 🔴 or `BLOCK` to fail/);
   });
@@ -352,13 +349,39 @@ describe('OMJ 2.0 routes, plain reports, and single-critic planning', () => {
     for (const file of ['commands/ultragoal.md', 'skills/ultragoal/SKILL.md']) {
       const body = readRepoFile(file);
       assert.ok(body.includes('When a goal completes, print the progress line'), `${file} prints one line per finished goal`);
-      assert.ok(body.includes("As soon as a goal's third failing review"), `${file} blocks the goal the moment its third failing review is recorded`);
       assert.ok(body.includes('refuses a fourth review only as a safety net'), `${file} keeps the helper refusal as a safety net, not the stop condition`);
       assert.doesNotMatch(body, /When the helper refuses to record a review/, `${file} still waits for the helper refusal before stopping`);
       assert.match(body, /`resume` with `\{expectedRevision,scope:"final"\}`/, `${file} reopens a capped final audit`);
     }
     assert.doesNotMatch(readRepoFile('commands/ultragoal.md'), /At each ledger transition/);
     assert.ok(readRepoFile('commands/ultragoal.md').includes('As soon as the third failing final review is recorded'), 'commands/ultragoal.md stops the final audit on its third recorded failure');
+  });
+
+  it('execution reviews the finished work once and routes without a helper call', () => {
+    for (const file of ['commands/ultragoal.md', 'skills/ultragoal/SKILL.md', 'docs/EXECUTION-HANDOFF.md']) {
+      const body = readRepoFile(file);
+      assert.ok(body.includes('one independent review'), file + ' names the single review of the finished work');
+      assert.doesNotMatch(body, /Review every goal|review for every goal|every goal and final review|for every goal and for the required final review/, file + ' still reviews every goal');
+    }
+    for (const file of ['commands/ultragoal.md', 'docs/ADAPTIVE-EXECUTION.md']) {
+      assert.ok(!readRepoFile(file).includes('--route'), file + ' still calls the removed route helper');
+    }
+    const implementer = readRepoFile('agents/implementer.md');
+    assert.doesNotMatch(implementer, /five steps|state one hypothesis/i, 'agents/implementer.md still scripts the steps');
+    assert.ok(implementer.includes('Done means'), 'agents/implementer.md states what done means');
+    const adaptive = readRepoFile('docs/ADAPTIVE-EXECUTION.md');
+    for (const phrase of ['it changes no public contract', 'it writes nothing outside the repository', 'one deliverable', 'five or fewer files, tests included', 'authentication, authorization, money, destructive data operations, migrations and concurrency control', 'A fact that inspection has not established counts against the playbook route']) {
+      assert.ok(adaptive.includes(phrase), 'docs/ADAPTIVE-EXECUTION.md pins "' + phrase + '"');
+    }
+  });
+
+  it('the one review reads committed goals and takes accepted 🟡 with a 🔴 fix', () => {
+    for (const file of ['commands/ultragoal.md', 'skills/ultragoal/SKILL.md']) {
+      const body = readRepoFile(file);
+      assert.ok(body.includes('initialFingerprint.headSha'), file + ' names the commit the review diff starts from once HEAD has moved');
+      assert.ok(body.includes('goes into the same fix'), file + ' sends an accepted 🟡 along with the 🔴 fix');
+    }
+    assert.ok(readRepoFile('docs/REPORTING.md').includes('no independent review has read the work yet'), 'docs/REPORTING.md says when a report precedes the review');
   });
 
   it('ultragoal prints the wait line REPORTING.md defines before a long wait', () => {

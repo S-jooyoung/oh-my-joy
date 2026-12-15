@@ -80,15 +80,6 @@ export function loadConfig({ root, home = homedir(), request = {} }) {
   return { ...resolveConfig({ personal: read(files.personal), project: read(files.project), request, legacyCrossReview: declarations[0] }), files };
 }
 
-export function executionRoute(facts) {
-  if (facts.resume === true) return 'resume';
-  if (facts.approvedPlan === true) return 'planned';
-  if (facts.explicitPlanning === true) return 'plan';
-  const safe = ['clearGoal', 'noSensitiveChange', 'noPublicContractChange', 'noExternalWrite'].every(key => facts[key] === true);
-  const small = facts.deliverables === 1 && Number.isInteger(facts.targetFiles) && facts.targetFiles >= 0 && facts.targetFiles <= 5;
-  return safe && small ? 'playbook' : 'plan';
-}
-
 export function dispatchCapacity({ maxWorkers, active, hostLimit = maxWorkers }) {
   validateConfig({ maxWorkers });
   if (!Number.isSafeInteger(hostLimit) || hostLimit < 0 || !Array.isArray(active)) throw new Error('invalid runtime snapshot');
@@ -105,13 +96,13 @@ const self = fileURLToPath(import.meta.url);
 if (process.argv[1] && realpathSync(process.argv[1]) === self) {
   try {
     const args = process.argv.slice(2);
-    if (args.length > 1 || (args.length && !['--check', '--resolve', '--route', '--capacity'].includes(args[0]))) throw new Error('usage: node execution-config.mjs [--check|--resolve|--route|--capacity]');
+    if (args.length > 1 || (args.length && !['--check', '--resolve', '--capacity'].includes(args[0]))) throw new Error('usage: node execution-config.mjs [--check|--resolve|--capacity]');
     let root;
     try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch { root = process.cwd(); }
-    const input = args.length && args[0] !== '--check' ? JSON.parse(readFileSync(0, 'utf8')) : {};
-    const result = args[0] === '--route' ? executionRoute(input)
-      : args[0] === '--capacity' ? dispatchCapacity(input)
-        : loadConfig({ root, request: input });
+    // Empty stdin means no overrides, so a bare --resolve works; --capacity still fails its own validation.
+    const text = args.length && args[0] !== '--check' ? readFileSync(0, 'utf8') : '';
+    const input = text.trim() ? JSON.parse(text) : {};
+    const result = args[0] === '--capacity' ? dispatchCapacity(input) : loadConfig({ root, request: input });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } catch (error) {
     process.stderr.write(`execution-config: ${error.message}\n`);
