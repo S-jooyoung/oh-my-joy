@@ -9,6 +9,20 @@ History prior to 0.6.0 is preserved in Korean.
 ## [Unreleased]
 
 ### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [2.2.0] - 2026-12-16
+
+### Added
 - The goal-state helper's `status`, `verify`, `review`, and `complete` return `elapsedSeconds`, the wall-clock time since the ledger's first event (frozen when the ledger closes), and the progress line carries it: `<done>/<total> done: <goal>, <minutes> min so far. Next: <goal>`. A resumed session and a run without the helper leave the minutes out, because the number would count the time between sessions.
 
 ### Changed
@@ -951,7 +965,8 @@ History prior to 0.6.0 is preserved in Korean.
 
 > 앞으로 모든 기능 추가/변경 시 이 파일에 항목을 추가합니다.
 
-[Unreleased]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v1.4.0...v1.5.0
