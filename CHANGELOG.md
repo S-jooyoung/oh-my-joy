@@ -10,6 +10,20 @@ History prior to 0.6.0 is preserved in Korean.
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [2.3.0] - 2026-12-17
+
+### Added
+
 - Portable OpenAI manifest, icon and setup action. Build a minimal local Codex marketplace with `npm run package:plugin -- --out <path>` and verify its installed contents against the source. Setup reports review restrictions and obsolete settings.
 
 ### Changed
@@ -969,7 +983,8 @@ History prior to 0.6.0 is preserved in Korean.
 
 > 앞으로 모든 기능 추가/변경 시 이 파일에 항목을 추가합니다.
 
-[Unreleased]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/S-jooyoung/oh-my-joy/compare/v1.5.0...v2.0.0
