@@ -10,6 +10,8 @@ Explicit planning requests retain this gate; small raw execution tasks use the p
 
 ## Input and authority
 
+Apply [Planning brief](../docs/EXECUTION-HANDOFF.md#planning-brief) first. Interview material product gaps even in detailed input. Keep the brief in the final plan.
+
 Classify `$ARGUMENTS` from explicit signals:
 
 1. A trailing `/route` is the verification route. Otherwise infer it from the mount point and mark it inferred; leave it blank when no route can be grounded.

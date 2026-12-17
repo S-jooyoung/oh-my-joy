@@ -69,6 +69,15 @@ describe('Claude/Codex capability parity', () => {
     assert.equal(existsSync(repoPath('.codex/hooks.json')), false);
   });
 
+  it('diagnoses planning without equating tool discovery with a rendered choice', () => {
+    const guide = readRepoFile('docs/CODEX-SETUP.md');
+    assert.match(guide, /0\.176\.0/);
+    assert.match(guide, /request_user_input/);
+    assert.match(guide, /rendering unverified/);
+    assert.match(guide, /read-only research/);
+    assert.match(readRepoFile('skills/setup/SKILL.md'), /planning capabilities/);
+  });
+
   it('setup preserves opt-in choices and declares executable style/footer mappings', () => {
     const setup = readRepoFile('docs/CODEX-SETUP.md');
     assert.match(setup, /--check.*never asks.*mutates/);
@@ -89,4 +98,28 @@ describe('Claude/Codex capability parity', () => {
     assert.match(claude, /replace a custom statusLine only when that replacement was selected/);
     assert.match(claude, /Global HUD setup works outside Git/);
   });
+});
+
+it('Codex setup diagnoses authority separately from tool discovery without attempting a review', () => {
+  const adapter = readRepoFile('skills/setup/SKILL.md');
+  const guide = readRepoFile('docs/CODEX-SETUP.md');
+  assert.match(adapter, /review permissions/);
+  assert.match(adapter, /--check.*read-only.*do not ask.*without launching Codex/);
+  assert.match(guide, /AGENTS\.override\.md.*independent review/);
+  assert.match(guide, /blocked by policy.*cannot close/);
+  assert.match(guide, /never count self-review/);
+  assert.match(guide, /leader.*workers.*runtime.*ignored/);
+  assert.match(guide, /crossReview: off.*valid/);
+  assert.match(guide, /execution-config\.mjs --check/);
+  assert.match(guide, /unverified.*no probe/);
+  assert.match(guide, /no backup, receipt or configuration change/);
+});
+
+it('Codex onboarding opens setup only on request and keeps cloud capability checks explicit', () => {
+  const portable = JSON.parse(readRepoFile('plugin.json'));
+  const settings = portable.extensions['com.openai'];
+  assert.equal(settings.onboardingSkill, './skills/setup/SKILL.md');
+  assert.equal(settings.interface.shortDescription, 'Plan, build, verify');
+  assert.match(readRepoFile('docs/CODEX-SETUP.md'), /Cloud.*local checkout/);
+  assert.match(readRepoFile('docs/CODEX-SETUP.md'), /installation alone.*no settings/);
 });

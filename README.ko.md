@@ -73,6 +73,18 @@ $oh-my-joy:ship "feat(api): rate limiter"
 
 Codex는 같은 6개 워크플로 진입점, 내부 역할 2개, 공용 `frontend-fundamentals` 스킬을 제공합니다. Codex 전용 어댑터 8개는 Claude의 커맨드 메뉴와 모델 선택에서 숨기고, 공용 스킬은 두 호스트에서 계속 쓸 수 있습니다. 답변 스타일은 프로젝트 지침으로, 상태 표시는 Codex CLI 기본 상태 표시줄로 적용하며, 훅은 Codex 쓰기 이벤트를 처리합니다. Codex App에는 사용자 정의 HUD 영역이 없습니다. 전체 대조 결과는 [호스트별 기능 목록](docs/HOST-PARITY.md)에 있습니다.
 
+설치 화면에서 **설정**을 선택하면 기존 `setup`이 열립니다. `$oh-my-joy:setup --check`로 설치본과 세션의 차이, 독립 리뷰 권한, 무시되는 구형 설정을 변경 없이 점검할 수 있습니다.
+
+로컬 개발 시 저장소 밖의 전용 경로에 실행 파일만 담은 마켓플레이스를 만드세요. 이미 `omj`가 등록되어 있으면 별도 테스트 프로필을 사용하세요.
+
+```bash
+npm run package:plugin -- --out "$HOME/joy-market"
+codex plugin marketplace add "$HOME/joy-market"
+codex plugin add oh-my-joy@omj
+```
+
+ChatGPT 계정용 패키지에는 `versions/<version>/oh-my-joy` 폴더의 내용만 사용합니다. 로컬 설치와 계정 등록은 별개입니다. 클라우드에서는 연결된 저장소와 실행 권한에 따라 구현·검증·재개 가능 여부가 달라집니다. [환경별 지원 범위](docs/HOST-PARITY.md#distribution-and-access)를 확인하세요.
+
 업데이트하거나 이전 버전에서 넘어오셨나요? [업데이트와 업그레이드](#업데이트와-업그레이드)를 보세요.
 
 ---
@@ -114,7 +126,7 @@ _"거의 항상 Plan 모드"인 습관과 충돌하지 않는 Plan 네이티브 
 | --- | --- |
 | 작고 안전함 — 결과물 하나, 파일 5개 이하 | `/oh-my-joy:ultragoal`이 플레이북을 골라 현재 세션에서 작업하고, 검사를 돌리고, 파일이 바뀌었으면 새 컨텍스트의 `critic` 리뷰를 한 번 받은 뒤(파일 하나에서 두 줄 이하 변경은 생략) 보고 |
 | 위험함, 결과물 2개 이상, 또는 파일 6개 이상 | `/oh-my-joy:ultragoal`이 `/oh-my-joy:ralplan`에 넘기고, ralplan이 계획·비판한 뒤 한 번의 승인을 위해 멈춤 |
-| 흐릿함 — 댈 파일도, 검사할 기준도 없음 | `/oh-my-joy:deep-interview` — 짧은 질문 라운드; 끝나면 요구사항을 `/oh-my-joy:ralplan`에 자동으로 넘김 |
+| 아이디어가 막연하거나 기획서에 미정인 부분이 있음 | Codex는 `$oh-my-joy:deep-interview`, Claude는 `/oh-my-joy:deep-interview`로 시작합니다. 미정인 부분만 질문하고 기획서를 `ralplan`에 자동으로 넘깁니다. |
 | 계획을 먼저 읽고 싶음 | `/oh-my-joy:ralplan` — 코드나 디자인을 읽고, 계획을 세우고, 비판한 뒤 승인 화면에서 멈춤 |
 
 ### 플레이북
@@ -213,6 +225,12 @@ _"거의 항상 Plan 모드"인 습관과 충돌하지 않는 Plan 네이티브 
   → ## Critique가 붙은 스펙이 곧 플랜 → 승인 → 같은 완료 절차
 /oh-my-joy:ship
 ```
+
+Codex에서는 바로 시작해도 되고, 작성 중인 @Plan 기획서가 있다면 이어서 쓸 수 있습니다. 예를 들어 `$oh-my-joy:deep-interview 위 문의함 기획서를 바탕으로 모바일 상세 화면 두 가지를 비교해 줘`라고 입력하세요.
+
+목록에서 문의를 펼치는 방식과 별도 화면에서 여는 방식을 같은 예시로 보여주고, 목록으로 돌아올 때 무엇을 유지할지 묻습니다. 선택지가 보이면 고르거나 직접 답하고, 보이지 않으면 번호나 문장으로 답하면 됩니다. 독립적으로 살펴볼 코드가 많을 때는 Codex가 대화 중 읽기 전용 조사 에이전트 한 명을 활용할 수 있습니다. Claude와 해당 기능이 없는 Codex에서는 직접 조사합니다.
+
+대화에서 [기획서](docs/EXECUTION-HANDOFF.md#planning-brief)를 다듬고 기술 계획과 함께 한 번에 검토합니다. 기획서만으로 실행 권한이 생기지는 않습니다. 승인하면 `ultragoal`이 기존 로컬 파일 `.omj/goals/<slug>/brief.md`에 둘을 함께 저장합니다. 완료 후에도 기록의 무결성을 확인할 수 있도록 보관합니다.
 
 **6. 시각 결함**
 
@@ -329,7 +347,7 @@ verify가 결함을 보고했다고 합시다 — 제출 버튼 라벨이 360px�
 > **읽기와 실행.** `deep-interview`에는 쓰기 도구나 셸 사전 승인이 없습니다. `ralplan`은 소스를 바꾸지 않고 코드·디자인 정보를 읽습니다. `ultragoal`은 계획 작업을 승인 뒤에 실행하고, 작고 안전한 일은 승인 없이 플레이북으로 진행하며, 검증 명령의 실제 exit code를 기록합니다. 도구 권한은 호스트 설정을 따릅니다. 동작의 정본은 `commands/<name>.md`입니다.
 
 >
-> **자동 트리거.** 커맨드 description은 가장 흔한 실제 패턴에 맞춰 쓰여 있어 슬래시 커맨드를 치지 않아도 라우팅됩니다: Figma Dev Mode 링크를 붙이며 "이 디자인 구현해줘"는 `/oh-my-joy:ralplan`으로.
+> **자동 트리거.** Codex에서는 Figma 링크와 함께 `$oh-my-joy:ralplan`처럼 스킬을 직접 지정하세요. 자동 선택은 클라이언트와 현재 세션에 보이는 목록에 따라 달라집니다.
 
 ### 번들 에이전트, 답변 스타일, opt-in 부가 기능
 
@@ -453,7 +471,7 @@ OMJ는 짧은 원칙 26개로 일합니다. 계획된 작업(`ralplan`, 그리�
 - **`/oh-my-joy:verify`나 `/oh-my-joy:ship`이 "검증 명령이 선언되지 않았다"고 해요** — `.omj/fe-context.md`에 `verifyCommands:`를(또는 `package.json`에 `test` 스크립트를) 추가하세요. OMJ는 돌릴 명령을 지어내지 않습니다.
 - **agent-team 레인이 순차로 돌았어요** — `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`이 설정되지 않았거나(실험 기능, 기본 꺼짐), 소유 파일이 분리된 goal이 2개 미만입니다. `/oh-my-joy:setup`이 플래그 추가를 제안하고, 없으면 분리된 goal 3개 이상은 서브에이전트, 그 외 inline으로 돕니다. 팀원은 리더의 권한 모드로 시작하고 팀원의 권한 프롬프트는 리드 세션에 뜨므로 생성 전에 일상 명령을 사전 승인해 두세요.
 - **답변 스타일이 아무것도 안 바꿨어요** — 새 세션을 시작하세요. Claude Code는 `/config`의 **Output style**을, Codex는 실제 프로젝트 지침 파일의 `.omj/answer-style.md` 연결을 확인합니다. 기존 `AGENTS.override.md`가 있으면 `AGENTS.md`보다 우선합니다.
-- **Codex에 스킬 설명이 축약됐다는 경고가 떠요** — Codex는 전체 `SKILL.md`를 고르기 전에 모든 스킬의 이름과 설명을 먼저 불러오므로, 합친 카탈로그가 초기 목록 예산을 넘을 수 있습니다. OMJ를 갱신한 뒤 새 스레드에서 확인하세요. 경고가 계속되면 소스, 설치 캐시, 네이티브 `skills/list`, CLI 또는 App 세션을 나눠 진단한 뒤, 선택한 비필수 외부 스킬만 끄거나 실제 예산이 낮다고 확인된 경우에만 예산 비교를 합니다. [Codex 스킬 카탈로그 진단](docs/CODEX-SETUP.md#diagnose-a-shortened-skill-catalog)과 [공식 스킬 로딩 설명](https://developers.openai.com/codex/skills/)을 보세요.
+- **Codex에 스킬 설명이 축약됐다는 경고가 떠요** — Codex CLI 0.176.0부터 초기 목록에 설명이 빠지는 것은 기본 동작입니다. 설명이 축약됐다는 경고가 실제로 떴다면 목록 용량을 점검하세요. OMJ를 갱신한 뒤 새 스레드에서 확인하세요. 경고가 계속되면 소스, 설치 캐시, 네이티브 `skills/list`, CLI 또는 App 세션을 나눠 진단한 뒤, 선택한 비필수 외부 스킬만 끄거나 실제 예산이 낮다고 확인된 경우에만 예산 비교를 합니다. [Codex 스킬 카탈로그 진단](docs/CODEX-SETUP.md#diagnose-a-shortened-skill-catalog)과 [공식 스킬 로딩 설명](https://developers.openai.com/codex/skills/)을 보세요.
 - **Figma 미연결 / 권한 없음** — `This figma file could not be accessed`는 graceful하게 처리됩니다. Figma 데스크톱 앱을 열고 대상 파일을 활성 탭에 두고 재시도하세요. 변수/노드 접근에는 편집 권한이 필요합니다 — viewer 공유 파일은 복제해서 사본 URL을 쓰세요.
 - **베이스라인 비교가 안 돼요** — Figma asset URL은 약 7일 뒤 만료됩니다. `/oh-my-joy:ralplan`을 다시 돌려 스펙의 베이스라인 출처를 갱신하세요. 세션 간 비교는 `.omj/baselines/`의 PNG에 의존하고(gitignore 권장), PNG는 `ralplan`과 같은 세션에서 `/oh-my-joy:verify`가 돌 때 처음 생성됩니다.
 - **`/oh-my-joy:ralplan`이 플랜을 보여주기 전에 질문했어요** — critic이 당신만 정할 수 있는 결정(존재하지 않는 대상, 아무도 확인할 수 없는 기준)을 찾은 것입니다. 한 번 답하면 스펙에 반영되고, 승인 뒤에는 아무것도 묻지 않습니다.
@@ -465,7 +483,7 @@ OMJ는 짧은 원칙 26개로 일합니다. 계획된 작업(`ralplan`, 그리�
 
 ### 업데이트와 업그레이드
 
-> **업데이트**는 릴리스(버전 범프)가 `main`에 머지될 때 배포됩니다 — 기능이 머지돼도 버전 문자열이 바뀌기 전에는 기존 설치에 도달하지 않습니다. Claude Code에서는 `/plugin update oh-my-joy@omj` 뒤 `/reload-plugins`를 실행합니다. Codex에서는 `codex plugin marketplace upgrade omj` 뒤 `codex plugin add oh-my-joy@omj`를 실행합니다. 어느 쪽이든 업데이트 뒤 새 세션/thread를 시작하세요.
+> **업데이트**는 릴리스(버전 범프)가 `main`에 머지될 때 배포됩니다 — 기능이 머지돼도 버전 문자열이 바뀌기 전에는 기존 설치에 도달하지 않습니다. Claude Code에서는 `/plugin update oh-my-joy@omj` 뒤 `/reload-plugins`를 실행합니다. Codex의 Git 마켓플레이스는 `codex plugin marketplace upgrade omj`로 갱신합니다. 직접 만든 로컬 패키지는 같은 경로에 새 버전을 빌드합니다. 두 경우 모두 `codex plugin add oh-my-joy@omj`를 실행합니다. 어느 쪽이든 업데이트 뒤 새 세션/thread를 시작하세요.
 >
 > **v1.5에서 업그레이드하셨나요?** 2.0은 커맨드 네 개를 제거했습니다:
 >
@@ -524,7 +542,7 @@ npm run validate-plugin  # 매니페스트 + frontmatter 적합성
 npm run eval             # 행동 eval 케이스 (토큰 비용 발생; 로그인된 claude 필요)
 ```
 
-변경을 실제 플러그인으로 써 보려면 Claude Code에서는 `/plugin marketplace add <클론 경로>` 후 `/plugin install oh-my-joy@omj`, Codex에서는 `codex plugin marketplace add <클론 경로>` 후 `codex plugin add oh-my-joy@omj`를 실행하세요. 설치 뒤에는 새 세션/thread를 시작합니다.
+변경을 실제 플러그인으로 써 보려면 Claude Code에서는 `/plugin marketplace add <클론 경로>` 후 `/plugin install oh-my-joy@omj`, Codex에서는 위의 로컬 패키지 설치 절차를 사용하세요. 설치 뒤에는 새 세션/thread를 시작합니다.
 
 첫 PR 전에 알아둘 세 가지: 기능은 **README(두 언어), CHANGELOG, 그리고 원칙이 움직였다면 `docs/PRINCIPLES.md`**가 같은 커밋에서 바뀌기 전까지 미완성이고, `allowed-tools`는 커맨드 본문이 호출하지 않는 도구를 절대 선언하지 않으며, 커맨드가 약속하는 것이 바뀌면 그 eval 케이스를 추가하거나 갱신합니다. 셋 다 테스트나 체크리스트로 강제됩니다. 전체 가이드는 [CONTRIBUTING.md](CONTRIBUTING.md).
 

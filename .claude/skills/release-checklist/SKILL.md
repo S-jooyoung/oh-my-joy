@@ -9,9 +9,9 @@ Read [the shared release contract](../../../docs/RELEASING.md) completely. It is
 
 Use the relevant section for the request:
 
-- **Release readiness:** check clean/main state, `[Unreleased]`, inferred/explicit version, exact five-file cut scope, tests, plugin validation, required eval evidence, and independent release-diff review.
+- **Release readiness:** check clean/main state, `[Unreleased]`, inferred/explicit version, exact six-file cut scope, tests, plugin validation, required eval evidence, and independent release-diff review.
 - **Published release:** verify PR merge commit, green checks, matching `release-tag.yml` run, tag target, GitHub Release URL, and recorded content hash.
-- **Local installation drift:** inspect only hosts already installed, resolve their exact cache paths, compare `generate-inventory.mjs --dir` output with the Release hash, then distinguish stale cache from stale session.
+- **Local installation drift:** inspect only hosts already installed, resolve their exact cache paths, verify the applicable full or packaged inventory under section 6, then distinguish stale cache from stale session.
 
 Diagnosis is read-only unless the user explicitly requests a release, update, or repair. Reuse existing release authorization and avoid duplicate generic confirmation. A repair that removes/re-registers a marketplace, rewrites an install record, merges, or publishes must be specifically within the request.
 

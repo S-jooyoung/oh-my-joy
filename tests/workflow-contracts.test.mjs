@@ -14,6 +14,39 @@ describe('portable planning and goal workflow', () => {
     }
   });
 
+  it('settled briefs skip repeat questions while genuine gaps outrank concrete input', () => {
+    const handoff = readRepoFile('docs/EXECUTION-HANDOFF.md');
+    assert.match(handoff, /@Plan[^.]*requirements/i);
+    assert.match(handoff, /does not authorize implementation/i);
+    assert.match(handoff, /before the concrete input shortcut/i);
+    for (const entry of ['deep-interview', 'ralplan', 'ultragoal']) {
+      for (const file of [`commands/${entry}.md`, `skills/${entry}/SKILL.md`]) {
+        assert.match(readRepoFile(file), /EXECUTION-HANDOFF\.md#planning-brief/, file);
+      }
+    }
+  });
+
+  it('preserves Socratic follow-ups and makes the combined plan portable across a fresh chat', () => {
+    const brief = readRepoFile('docs/EXECUTION-HANDOFF.md').split('## Planning brief')[1]?.split('\n## ')[0] ?? '';
+    assert.match(brief, /wireframe.*diagram.*table/i);
+    assert.match(brief, /contradiction/i);
+    assert.match(brief, /one self-contained plan with the brief and technical design/i);
+    assert.match(brief, /brief\.md/);
+    assert.match(brief, /resume.*original/i);
+    assert.match(readRepoFile('commands/deep-interview.md'), /already confirmed/);
+  });
+
+  it('limits background exploration to a single Codex reader with a serial fallback', () => {
+    const adapter = readRepoFile('skills/deep-interview/SKILL.md');
+    assert.doesNotMatch(adapter, /spawn no exploration subagent/);
+    assert.match(adapter, /one read-only native subagent/);
+    assert.match(adapter, /maxWorkers/);
+    assert.match(adapter, /inline/);
+    assert.match(adapter, /[Rr]etire.*before.*handoff/);
+    assert.match(adapter, /numbered.*free text/);
+    assert.match(readRepoFile('commands/deep-interview.md'), /Claude.*spawns no agent/);
+  });
+
   it('read-only planning does not pre-approve a generic GitHub write path', () => {
     const tools = parseFrontmatter(readRepoFile('commands/ralplan.md'))['allowed-tools'];
     assert.doesNotMatch(tools, /\b(?:Write|Edit)\b/);

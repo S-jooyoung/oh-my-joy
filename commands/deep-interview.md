@@ -1,14 +1,14 @@
 ---
-description: General-purpose deep interview that turns vague ideas into decision-complete requirements via short Socratic question rounds and an ambiguity score, then automatically hands them to ralplan without a second routing question. Exits at once on already-concrete input; Figma and concrete work go directly to ralplan
+description: Clarify fuzzy ideas or gaps in an existing brief through Socratic questions and an ambiguity score. Hand settled requirements directly to ralplan.
 argument-hint: "[idea description [--threshold N]]"
 allowed-tools: Read, Grep, Glob, Skill, AskUserQuestion
 ---
 
 # /oh-my-joy:deep-interview — Requirement-clarification interview
 
-Dig into a vague idea in short question rounds. Once ambiguity drops below the threshold and the closure audit passes, hand the requirements directly to `/oh-my-joy:ralplan`, which produces the one plan the user approves. This command writes no code and creates no files; materializing anything belongs to `ultragoal` after approval.
+Clarify intent in short question rounds. Hand the brief to `/oh-my-joy:ralplan`, which produces the one plan the user approves. This command writes no code and creates no files; materializing anything belongs to `ultragoal` after approval.
 
-The tools are `Read`/`Grep`/`Glob` for brownfield facts, `AskUserQuestion` for interview questions, and `Skill` for invoking `ralplan` at the exit bridge. Rounds are sequential because a question usually depends on the previous answer; questions that do not depend on each other may share a round, since asking them one per round only adds round trips. A round is one `AskUserQuestion` call. Three bounds keep it finite: a hard cap of 20 rounds, early exit allowed after round 3, and "stop" honored at any time.
+Use `Read`/`Grep`/`Glob` for facts, `AskUserQuestion` for each round, and `Skill` to invoke `ralplan`. Wait for each answer before asking a dependent question. Stop on request, allow early exit after round 3 and cap at 20 rounds.
 
 ## Arguments
 
@@ -17,17 +17,17 @@ The tools are `Read`/`Grep`/`Glob` for brownfield facts, `AskUserQuestion` for i
 
 ## Phase 0 — Suitability gate
 
-An interview is only valuable where ambiguity exists, so judge before starting:
+Apply [Planning brief](../docs/EXECUTION-HANDOFF.md#planning-brief) first. If behavior is unsettled, skip shortcuts 1–2 even for detailed input. Carry forward the scope and goal the user already confirmed.
 
 1. A figma.com URL or a frontend screen/component implementation request belongs to `/oh-my-joy:ralplan`. Invoke it with the original input; do not make the user repeat the command.
-2. Input that is already concrete — two or more of: file paths, symbol names, numbered steps, acceptance criteria, error messages — gets "Already clear enough — handing this to `/oh-my-joy:ralplan`" plus the reason, then invokes it. A small wish for confirmation does not create interview value.
+2. For a settled brief or concrete input (two or more of file paths, symbol names, numbered steps, acceptance criteria, error messages), first tell the user in one visible sentence why the input is already clear enough. Then invoke `/oh-my-joy:ralplan` in the same turn. Text inside the tool arguments is invisible to the user.
 3. Otherwise announce `Deep interview threshold: N%` on the first line and begin.
 
-Brownfield detection: if the cwd has source or package files and the input points at modifying something that exists, explore the relevant code first with `Read`/`Grep`/`Glob` to secure facts. Ask the user nothing the code already answers, and cite evidence (paths, symbols) in confirmation questions. Read the code yourself; this command spawns no agent. When the host's plan mode starts an exploration subagent anyway, spawn it without `name`, because an unnamed subagent ends with its report while a named one stays open as a teammate, and the `ralplan` handoff stops whatever planning left open.
+Brownfield detection: if the cwd has source or package files and the input points at modifying something that exists, explore the relevant code first with `Read`/`Grep`/`Glob` to secure facts. Ask the user nothing the code already answers, and cite evidence (paths, symbols) in confirmation questions. In Claude this command spawns no agent. Codex follows its adapter for optional read-only research. If Claude plan mode starts an explorer, spawn it without `name` so it ends with its report.
 
 ## Round 0 — Topology
 
-Before scoring anything, pin down the shape of the scope once: extract 1–6 top-level components that can succeed or fail independently and confirm them in a single question (add, remove, merge, defer). Without this gate, depth-first questioning overfits the most verbosely described component and hides its siblings' ambiguity. The confirmed topology is the scoring unit for every later round.
+Before scoring, extract 1–6 top-level components that can succeed or fail independently and ask once about any uncertain boundaries (add, remove, merge, defer). Reuse confirmed boundaries without polling again. Without this gate, depth-first questioning overfits the most verbosely described component and hides its siblings' ambiguity. The confirmed topology is the scoring unit for every later round.
 
 ## Interview loop
 
@@ -49,16 +49,16 @@ Cadence: after round 3, if the user says "good enough, proceed", show the residu
 
 When ambiguity is at or below the threshold, pass two gates before writing the spec:
 
-1. Restate — show the one-sentence restated goal verbatim in the question body and get it confirmed (asking "is this right?" without showing it defeats the purpose; at most twice).
-2. Closure audit — even when the math passes, check that every active component has a verifiable success criterion and every deferred item carries a reason. If not, say "the score passes but {gap} keeps this open" and return to the loop.
+1. Restate — confirm the one-sentence goal. Reuse explicit confirmation of the same goal. Otherwise show it verbatim in the question (at most twice).
+2. Closure audit — even when the math passes, check that every active component has a verifiable success criterion and every deferred item carries a reason. A material unresolved choice also keeps the interview open. Name the gap and return to the loop.
 
 ## Exit bridge — requirements into ralplan
 
-When both gates pass, or after an early exit or the round cap with its `Residual gaps` row, present the requirements as the response body: goal (one sentence), topology (active and deferred, with reasons), constraints, non-goals, verifiable acceptance criteria, verification commands where the work has them, the table of exposed and resolved assumptions, key entities, the final ambiguity with per-dimension scores, and for brownfield the technical context secured by exploration (files and patterns cited). A dimension that only a measurement can score (a benchmark, user test, or spike) becomes a `Research first` row with what must be measured and why; `ralplan` performs only the research needed to settle that implementation decision.
+When both gates pass, or after an early exit or the round cap with its `Residual gaps` row, pass the current brief in context without printing a second document: goal (one sentence), topology (active and deferred, with reasons), constraints, non-goals, verifiable acceptance criteria, verification commands where the work has them, the table of exposed and resolved assumptions, key entities, the final ambiguity with per-dimension scores, and for brownfield the technical context secured by exploration (files and patterns cited). A dimension that only a measurement can score (a benchmark, user test, or spike) becomes a `Research first` row with what must be measured and why; `ralplan` performs only the research needed to settle that implementation decision.
 
 Requirements are not yet a plan. The interview knows what to build and why; `ralplan` grounds target files, reuse candidates, verification, design detail, and independent critique. Invoke `/oh-my-joy:ralplan` through `Skill` immediately with the requirements in session context. There is no final route question and no small-work plan exception: one canonical planner means one approval surface. If skill invocation is unavailable, continue by reading `commands/ralplan.md` in the current context; only when neither path exists print the exact `/oh-my-joy:ralplan` invocation.
 
-Frontend, Figma, and general engineering requirements all use this same handoff. If the user wants the requirements saved, make that an explicit goal in the plan rather than writing during the interview.
+Frontend, Figma, and general engineering requirements all use this same handoff. The approved plan contains the brief.
 
 ## Usage
 

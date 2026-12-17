@@ -11,26 +11,18 @@ metadata:
 
 # Deep interview
 
-Turn a vague idea into verifiable requirements without implementing it. This is the Codex adapter for the canonical workflow in [commands/deep-interview.md](../../commands/deep-interview.md). Read that file completely before acting and preserve its suitability gate, topology round, scoring formula and floor, ontology check, round limits, exit gates, output contract, and exit bridge.
+Read the [canonical interview](../../commands/deep-interview.md) and [Planning brief](../../docs/EXECUTION-HANDOFF.md#planning-brief). Start from chat or a supplied @Plan brief. Check for real gaps before shortcuts. Keep all scoring and exit gates.
 
-For selectable questions follow [adaptive execution](../../docs/ADAPTIVE-EXECUTION.md#questions); tool acceptance alone does not prove a picker rendered.
+## Codex interview
 
-## Codex tool mapping
+- Stay read-only. Do not edit files, run side-effectful commands or delegate implementation. Find facts in the repository. If unavailable, mark them unverified.
+- Follow [question UI](../../docs/ADAPTIVE-EXECUTION.md#questions). Show useful visuals before the picker. Skip them for simple choices. Prefer the blocking `request_user_input` picker in Plan mode over an asynchronous prompt. Offer two or three distinct choices and allow a free reply. On an acknowledgement without an answer, keep the decision open. Do not poll or repeat the question. Ask only when two plausible answers change the outcome. Ask one question by default, up to three independent ones as the contract allows. Without a working picker, give numbered choices, accept free text and end the turn. Update the brief with the actual reply.
+- For large independent multi-file research that affects a decision, spawn one read-only native subagent when permitted. Respect the host limit and [maxWorkers](../../docs/EXECUTION-CONFIG.md). Count any existing researcher. If capacity or tools are unavailable or uncertain, investigate inline. Give it a bounded question, paths and a request for evidence, no edits, delegation or user questions. Continue unrelated questions while it runs. Wait for relevant findings, check them against current choices and revisit conflicts before closure. Retire the researcher before handoff or on exit, including stop. Reuse host findings and retire any exploration subagent this session started. If research fails, recover inline.
 
-- Use repository search/read tools (`rg`, `rg --files`, and file reads) for brownfield facts. Ask nothing the repository already answers.
-- Use Codex structured user input when it is available. Ask only when two plausible answers would change the requirements differently (scope, an acceptance criterion, or a constraint); otherwise record the likely answer as an exposed assumption. Ask one material question per round, or up to three in the same structured request when each targets a different component × dimension pair and no answer could change another, with mutually exclusive choices and free-form input. If structured input is unavailable, ask one concise plain-text question and end the turn.
-- Invoke the installed `oh-my-joy:ralplan` skill automatically at the exit bridge. Do not ask a final routing question or require the user to repeat the command. If invocation is unavailable, read and perform the canonical ralplan workflow in the current context.
-- Do not edit files, apply patches, run side-effectful commands, or spawn implementation agents; spawn no exploration subagent, and retire any exploration subagent the host started once its findings are read.
+## Handoff
 
-## Native Plan handoff
+Report ambiguity and the open point in one sentence per round. Show the score table only at exit. Carry Residual gaps on early or capped exit. An explicit stop ends without planning.
 
-Requirements are not an implementation plan. `ralplan` always owns planning and renders exactly one `<proposed_plan>` block; there is no direct-plan exception. That block is the sole approval handoff before `ultragoal` execution.
-
-## Graceful degradation
-
-- If repository tools are unavailable, continue as a greenfield interview and label repository context as unverified.
-- If the session cannot invoke or read the planner, print the exact `$oh-my-joy:ralplan` invocation.
-- Each round reports one sentence (ambiguity, what is open); the score table appears once, in the exit bridge.
-- An early exit after round 3 or the round-20 cap goes through the exit bridge with the restated goal and a Residual gaps row naming each open gap, rather than extending the interview; an explicit stop ends without a handoff.
+Automatically invoke `oh-my-joy:ralplan` with the brief. If unavailable, follow its canonical command in this session. Only if both are inaccessible, print the exact `$oh-my-joy:ralplan` invocation. Only ralplan presents one `<proposed_plan>` for approval before ultragoal. No routing question.
 
 Use `$oh-my-joy:deep-interview <idea> [--threshold N]`. Empty input prints usage and stops.

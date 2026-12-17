@@ -2,6 +2,24 @@
 
 This is the Codex mapping of OMJ's dependency doctor and opt-in scaffolding. The public entry is `$oh-my-joy:setup`. `--check` only inspects; it never asks for choices or mutates configuration. A normal setup changes only items selected by the user or already named in the current request.
 
+## Onboarding and readiness
+
+The [OpenAI setup action](https://developers.openai.com/plugins/build/plugins#add-an-onboarding-skill) opens this skill when selected. The installation alone changes no settings in the project. Use the same inspection before interactive setup. In check mode make no backup, receipt or configuration change.
+
+Cloud sessions may lack the local checkout, even with the same account. Report the available tools and repository access. Without local access, limit planning to supplied material and identify assumptions. Never claim an install, edit, test, review or resume without evidence in that environment.
+
+### Readiness table
+
+Give one status and its evidence per row. Mark unknown facts unverified. During inspection use no probe that consumes a choice, changes mode, dispatches a reviewer or starts Codex.
+
+| Check | What to report |
+| --- | --- |
+| Installation | Separate marketplace source, installed path and version, enabled setting, and skills visible in this session. If a source is available, compare the actual skill files. Identify stale bytes even at the same version. Report extra operational directories separately. |
+| Execution | Check Node.js 20+, Git worktree, and Goal tools separately. A missing native goal permits inline ledger work. A missing prerequisite prevents durable execution. |
+| Team settings | From the project directory use the read-only `node <plugin-root>/scripts/execution-config.mjs --check` where allowed. Include effective values, origins, warnings, worker limit and available slots. The removed keys `leader`, `workers`, `runtime` are ignored. Suggest removing just these keys from their originating file after review. Preserve supported preferences. |
+| Review | Read applicable global and project instructions, including `AGENTS.override.md`, to determine whether independent review is permitted. Even with exposed agent tools, if the effective instructions forbid verification agents, report the affected route as blocked by policy before execution. A planned run without an authorized independent reviewer cannot close. Respect the instructions and never count self-review as independent. Distinguish an unavailable reviewer from a review that passed. |
+| Cross-host | `crossReview: off` is valid. For `preferred`, report the other CLI, authentication evidence and permission to transfer the diff separately. Do not send data or switch providers during inspection. |
+
 ## Inspect before proposing changes
 
 | Item | Evidence |
@@ -19,9 +37,13 @@ Inspect `AGENTS.md`, applicable overrides/rules, and existing user configuration
 
 In `--check`, inspect existing installation metadata under the resolved Codex home and tools already exposed in the session using read-only file tools. Do not launch `codex plugin list` or other Codex subprocesses: even inspection commands can initialize scratch directories or project trust. If metadata is absent or insufficient, report missing or unverified instead of bootstrapping the host.
 
+## Planning capabilities
+
+Report the current mode, native plan approval surface, selectable input (such as `request_user_input`), and read-only research separately. Inspect exposed tools, their permissions and available worker slots. Distinguish unavailable, exposed and observed. An accepted tool request alone means rendering unverified. A text-only answer uses the [numbered fallback](ADAPTIVE-EXECUTION.md#questions). Without an eligible research slot, inspect inline. In check mode do not probe by asking a question, spawning an agent or switching modes. @Plan is optional and requires no setup.
+
 ## Diagnose a shortened skill catalog
 
-Codex first receives each skill's name, description, and path, then reads the selected `SKILL.md`. The initial catalog has a separate context budget, and Codex shortens descriptions before omitting skills. A warning therefore concerns discovery metadata, not proof that a selected skill body was truncated. See the [official skill loading model](https://developers.openai.com/codex/skills/) and [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference#configtoml).
+Starting with [CLI 0.176.0](https://learn.chatgpt.com/docs/build-skills#skill-descriptions-in-codex-cli), the default initial list includes names and locations only. Missing descriptions alone are normal. Check the actual client and effective `omit_skill_descriptions` setting. When descriptions are included, Codex shortens them before omitting skills to fit the context budget. Mention `$oh-my-joy:deep-interview` explicitly for a fuzzy idea or an existing brief. Codex reads the selected `SKILL.md` on demand. A warning therefore concerns discovery metadata, not proof that a selected skill body was truncated. See the [official skill loading model](https://developers.openai.com/codex/skills/) and [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference#configtoml).
 
 Keep these four states separate:
 
@@ -36,7 +58,7 @@ For the native inventory, record enabled entries only, group their counts by `pl
 
 Apply remedies in this order:
 
-1. Update OMJ, start a fresh session, and repeat the same-model, same-configuration inventory and smoke protocol in [EVALS](EVALS.md#codex-native-skill-catalog-smoke).
+1. Update OMJ, start a fresh session, and repeat the same-model, same-configuration inventory and smoke protocol in [the repository smoke guide](https://github.com/S-jooyoung/oh-my-joy/blob/main/docs/EVALS.md#codex-native-skill-catalog-smoke).
 2. If the combined catalog still shortens, disable only a user-selected nonessential external skill. Resolve the current installed `SKILL.md` path first; versioned cache paths can change after an upgrade. The official full-file override is:
 
    ```toml
@@ -88,7 +110,7 @@ Two Claude setup items have no Codex counterpart and are skipped with guidance: 
 
 ## Cross-host review
 
-Codex setup offers the same opt-in declaration as Claude setup, with the hosts swapped: detect the Claude Code CLI with `command -v claude`, explain that the ultragoal review then sends the plan and the diff to a second model provider and costs a second call, offer `preferred` (a recorded same-host fallback when Claude cannot run) or off, and on a selection set `crossReview: preferred` in `.omj/fe-context.md`. In a Codex session the author host is `codex` and the reviewer call is `claude -p --agent oh-my-joy:critic`; the procedure is [CROSS-HOST.md](CROSS-HOST.md). The declaration is shared, so a project that turned it on from either host has it on for both.
+Codex setup offers the same opt-in declaration as Claude setup, with the hosts swapped: detect the Claude Code CLI with `command -v claude`, explain that the ultragoal review then sends the plan and the diff to a second model provider and costs a second call, offer `preferred` (a recorded same-host fallback when Claude cannot run) or off, and save any selection using [execution configuration](EXECUTION-CONFIG.md) in the selected scope. Honor legacy declarations in `.omj/fe-context.md`. In a Codex session the author host is `codex` and the reviewer call is `claude -p --agent oh-my-joy:critic`; the procedure is [CROSS-HOST.md](CROSS-HOST.md). The declaration is shared, so a project that turned it on from either host has it on for both.
 
 ## Answer style in CLI and App
 

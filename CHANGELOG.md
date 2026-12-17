@@ -10,7 +10,11 @@ History prior to 0.6.0 is preserved in Korean.
 
 ### Added
 
+- Portable OpenAI manifest, icon and setup action. Build a minimal local Codex marketplace with `npm run package:plugin -- --out <path>` and verify its installed contents against the source. Setup reports review restrictions and obsolete settings.
+
 ### Changed
+
+- `deep-interview` now carries a conversational brief into one technical plan, reuses settled @Plan decisions and illustrates open choices. Codex can pair its picker with one optional read-only researcher. Setup reports the current planning capabilities. Claude keeps its existing tool permissions and both hosts retain the approved brief for resume.
 
 ### Deprecated
 

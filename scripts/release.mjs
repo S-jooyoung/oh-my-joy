@@ -5,7 +5,7 @@
  * Deployment-model premise (CONTRIBUTING "Release" section): the marketplace
  * serves main HEAD, but plugin.json `version` is the deployment gate, so the
  * moment a version bump merges IS the deployment. This script removes the
- * recurring accident of bumping the five version occurrences by hand until they drift
+ * recurring accident of bumping the six version occurrences by hand until they drift
  * (tests do catch it, but every round trip costs), plus the mechanical mistakes
  * in finalizing the CHANGELOG section and its two link lines.
  *
@@ -28,6 +28,7 @@ const SURFACES = [
   { file: '.codex-plugin/plugin.json', occurrences: 1 },
   { file: '.claude-plugin/marketplace.json', occurrences: 2 },
   { file: 'package.json', occurrences: 1 },
+  { file: 'plugin.json', occurrences: 1 },
 ];
 const CUT_PATHS = [
   '.claude-plugin/marketplace.json',
@@ -35,6 +36,7 @@ const CUT_PATHS = [
   '.codex-plugin/plugin.json',
   CHANGELOG,
   'package.json',
+  'plugin.json',
 ];
 const SKELETON_SECTIONS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security'];
 
@@ -149,12 +151,13 @@ function cut(args) {
     // No JSON.stringify re-serialization — it would break human formatting such as inline arrays.
     writeFileSync(file, source.split(needle).join(`"version": "${version}"`));
   }
-  const [pluginAfter, codexPluginAfter, marketplaceAfter, packageAfter] = SURFACES.map(({ file }) => readJson(file));
+  const [pluginAfter, codexPluginAfter, marketplaceAfter, packageAfter, portableAfter] = SURFACES.map(({ file }) => readJson(file));
   if (
     pluginAfter.version !== version ||
     codexPluginAfter.version !== version ||
     marketplaceAfter.version !== version ||
     marketplaceAfter.plugins?.[0]?.version !== version ||
+    portableAfter.version !== version ||
     packageAfter.version !== version
   ) {
     fail('post-replacement re-parse check failed — inspect the version surfaces manually');

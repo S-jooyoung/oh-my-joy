@@ -11,9 +11,9 @@ Read [the shared release contract](../../docs/RELEASING.md) completely and execu
 ## Claude adapter
 
 - Use `AskUserQuestion` only at the shared contract's concrete publication decision when the user's request did not already authorize it. `/release` with clear cut-and-ship intent is existing authorization; do not ask again. `--pr-only` is an explicit stop.
-- Stage only the five release-cut paths named in the shared contract. Never use `git add -A` or `git add .`, never commit on `main`, never force-push, and never create or move a tag manually.
+- Stage only the six release-cut paths named in the shared contract. Never use `git add -A` or `git add .`, never commit on `main`, never force-push, and never create or move a tag manually.
 - Treat “no checks reported” as pending. Merge only after checks appear and all required checks pass.
-- Refresh Claude Code and Codex only when each is already installed. Use each host's own commands and metadata; never infer installed contents from version equality.
+- Refresh Claude Code and Codex only when each is already installed. Use the source-specific refresh and integrity checks in sections 5 and 6; never infer installed contents from version equality.
 - Keep exact PR, merge commit, workflow run, tag/Release, content hash, cache inventory, and restart/new-session readbacks for the report.
 
 On a failure, stop at the contract's boundary and preserve the release branch for inspection. Do not broaden the release to fix unrelated work unless the user explicitly adds that scope.

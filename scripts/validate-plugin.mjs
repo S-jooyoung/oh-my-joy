@@ -20,6 +20,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -164,7 +165,7 @@ const AGENT_FORBIDDEN_FIELDS = ['hooks', 'mcpServers', 'permissionMode'];
 /** Codex plugin manifest fields used by the published plugin schema. */
 const CODEX_PLUGIN_FIELDS = new Set([
   '$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository',
-  'license', 'keywords', 'skills', 'mcpServers', 'hooks', 'apps', 'interface',
+  'license', 'keywords', 'skills', 'interface', 'onboardingSkill',
 ]);
 
 const EXPECTED_CODEX_ADAPTERS = [
@@ -231,6 +232,34 @@ function checkCodexManifest(claudePlugin) {
   }
   if (codex.skills !== './skills/') {
     fail('.codex-plugin/plugin.json: "skills" must be "./skills/" (the canonical Codex plugin skill path)');
+  }
+  if (!existsSync(repoPath('plugin.json'))) {
+    fail('portable plugin.json is required');
+    return codex;
+  }
+  const portable = readJson('plugin.json');
+  const identity = ['name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords'];
+  checkUnknownFields(portable, new Set(['$schema', ...identity, 'extensions']), 'portable plugin.json');
+  if (portable.$schema !== 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json') fail('portable schema mismatch');
+  for (const key of identity) {
+    if (!isDeepStrictEqual(portable[key], codex[key]) || !isDeepStrictEqual(portable[key], claudePlugin[key])) {
+      fail(`portable plugin.json: ${key} mismatch`);
+    }
+  }
+  const settings = portable.extensions?.['com.openai'] ?? {};
+  checkUnknownFields(settings, new Set(['interface', 'onboardingSkill']), 'com.openai');
+  if (!isDeepStrictEqual(settings.interface, codex.interface)) fail('portable interface mismatch');
+  if (settings.onboardingSkill !== './skills/setup/SKILL.md' || settings.onboardingSkill !== codex.onboardingSkill) {
+    fail('onboardingSkill must reference the setup skill in both manifests');
+  }
+  const ui = settings.interface ?? {};
+  if (typeof ui.shortDescription !== 'string' || !ui.shortDescription.trim() || [...ui.shortDescription].length > 30) {
+    fail('shortDescription must contain 1 to 30 characters');
+  }
+  for (const key of ['logo', 'composerIcon']) {
+    if (ui[key] !== './assets/icon.svg' || !existsSync(repoPath(ui[key])) || !statSync(repoPath(ui[key])).isFile()) {
+      fail(`${key} must point to ./assets/icon.svg`);
+    }
   }
   return codex;
 }

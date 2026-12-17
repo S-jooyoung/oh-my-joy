@@ -23,7 +23,7 @@ Team choices follow [execution configuration](../../docs/EXECUTION-CONFIG.md); q
 
 ## Execution
 
-1. Inspect the installed OMJ plugin, available tools, project trust, project declarations, Codex hooks, answer-style instructions, CLI footer, and native parallel-agent availability. Distinguish registration from a working integration.
+1. Check OMJ, tools, trust, declarations, hooks, style, footer, planning capabilities and review permissions using the readiness table.
 2. Present concrete missing items with their exact files or installation commands. Install only selected integrations; no guessed marketplace IDs, MCP URLs, or unrelated global settings changes.
 3. Scaffold accepted `.omj/fe-context.md`, optional `docs/DESIGN.md`, and local ignores. Keep acceptance axes and verification commands as project-owned declarations, not guesses.
 4. For selected frontend hooks, copy the Codex adapter and selected canonical checks, merge the provided project hook registration without moving existing entries (append OMJ's group, replace an OMJ handler in place, and never reorder or remove other entries, since Codex keys hook trust by position), and smoke-test both a warning and a silent case. Never copy Claude input handling as if it were a Codex adapter.
