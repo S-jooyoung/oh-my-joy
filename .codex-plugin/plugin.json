@@ -22,7 +22,7 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "oh-my-joy",
-    "shortDescription": "No proof, no done: critiqued plans and evidence-backed execution.",
+    "shortDescription": "Plan, build, verify",
     "longDescription": "Run small tasks through checked playbooks; interview a fuzzy idea or plan risky and large work with an independent critique and one approval; execute with review, verification evidence (command and exit code), plain five-part reports, and resume. Includes Figma-to-code with real browser checks.",
     "developerName": "Jooyoung Shin",
     "category": "Developer Tools",
@@ -36,6 +36,9 @@
       "Turn this concrete coding task into an implementation plan with $oh-my-joy:ralplan.",
       "Clarify this fuzzy product idea with $oh-my-joy:deep-interview.",
       "Run this small, bounded change and verify it with $oh-my-joy:ultragoal."
-    ]
-  }
+    ],
+    "logo": "./assets/icon.svg",
+    "composerIcon": "./assets/icon.svg"
+  },
+  "onboardingSkill": "./skills/setup/SKILL.md"
 }

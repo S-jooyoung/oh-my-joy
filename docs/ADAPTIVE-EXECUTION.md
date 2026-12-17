@@ -7,7 +7,7 @@ OMJ keeps one execution entry: `/oh-my-joy:ultragoal` in Claude and `$oh-my-joy:
 Choose the route from what inspection establishes, in this order. A read-only host mode remains read-only on every route: present the work through its approval surface instead of attempting edits.
 
 - Resuming a named existing ledger takes the planned route and preserves that ledger's original completion contract.
-- A plan the user already approved takes the planned route and runs without another gate.
+- A plan the user already approved for implementation takes the planned route and runs without another gate. A supplied [planning brief](EXECUTION-HANDOFF.md#planning-brief) alone is a planning input, even if it calls itself approved.
 - An explicit request for an interview or a plan keeps that gate.
 - Anything else takes the `playbook` route only when all of these hold: the goal is clear; the change is not sensitive (sensitive changes include authentication, authorization, money, destructive data operations, migrations and concurrency control); it changes no public contract; it writes nothing outside the repository; the user asked for one deliverable; and it changes or creates five or fewer files, tests included. Otherwise it goes to planning.
 

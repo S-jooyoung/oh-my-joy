@@ -22,12 +22,17 @@ To try it as a plugin in Claude Code:
 /plugin install oh-my-joy@omj
 ```
 
-To try it in Codex, add the same repository as a marketplace, install the plugin, and start a new thread:
+For Codex, build a dedicated local marketplace outside the checkout. Use a new location with an existing parent. Use a disposable Codex profile when another source already owns `omj`. Start a new thread after installation.
 
 ```bash
-codex plugin marketplace add <local path to this repo>
+npm run package:plugin -- --out "$HOME/joy-market"
+codex plugin marketplace add "$HOME/joy-market"
 codex plugin add oh-my-joy@omj
 ```
+
+The packer uses current bytes of tracked runtime files. Add new runtime paths to Git before building. Only the selected files under `versions/<version>/oh-my-joy` belong to the portable plugin. Keep the marketplace outside any upload. Validate the exact installed copy with `node scripts/package-plugin.mjs verify --dir <installed-path>` from the source checkout. A development build does not establish release provenance.
+
+For an update, build into the registered root again and repeat only `codex plugin add oh-my-joy@omj`. A changed build of the same version requires a fresh test root and profile. A failed build preserves the prior catalog. An interrupted process may leave a lock or a staging directory. Confirm no writer is active before moving those remnants out for inspection. See [release verification](docs/RELEASING.md#6-verify-installed-content) for release and rollback checks.
 
 ## Reporting a security problem
 
@@ -74,10 +79,10 @@ When you add or change a feature, put all three of the following in **the same c
 Procedure:
 
 1. Describe changes under `[Unreleased]` as usual — prose is human-written (no auto-generation).
-2. `node scripts/release.mjs cut --version X.Y.Z` → finalizes the CHANGELOG section, the link definitions, and all version occurrences (Claude manifest / Codex manifest / marketplace ×2 / package.json) in one deterministic transform. Review the diff and polish the prose.
+2. `node scripts/release.mjs cut --version X.Y.Z` → finalizes the CHANGELOG section, the link definitions, and all version occurrences (Claude, Codex and portable manifests / marketplace ×2 / package.json) in one deterministic transform. Review the diff and polish the prose.
 3. On a `release/vX.Y.Z` branch, commit `chore(release): vX.Y.Z` → open a PR with the same title → merge after CI is green.
 4. **Tagging and the GitHub Release are automatic** — on the merge push, `.github/workflows/release-tag.yml` attaches the plugin.json version's tag to the just-merged main commit and publishes a Release with that CHANGELOG section as its body. **Manual `git tag` is forbidden** — the incident where the v0.4.0 tag landed on an orphan commit off main is the reason for this rule (partial failures heal via a manual workflow re-run; the logic is idempotent and main-ref-only). A state where the current version's tag exists but the GitHub Release does not (releases predating the automation) is backfilled on the next main push — intended behavior.
 
-**Local apply (maintainers).** Follow [the per-host update and content-verification steps](docs/RELEASING.md). A directory marketplace needs an explicit metadata refresh after pulling. Claude uses marketplace update plus plugin update; Codex uses marketplace upgrade plus plugin add. Verify exact cache contents against the GitHub Release inventory hash, then confirm loading in a new session. Version equality alone is insufficient.
+**Local apply (maintainers).** Follow [the per-host update and content-verification steps](docs/RELEASING.md). Use marketplace upgrade only for Git-backed Codex sources. Verify whole checkouts against the GitHub Release hash and generated packages against the runtime files from that verified tag. Confirm loading in a new session. Version equality alone is insufficient.
 
 `metadata.version` in bundled skills (`skills/*/SKILL.md`) is an independent semver unrelated to the plugin version — maintain it alongside skill content or reference changes; the deterministic release cut does not rewrite it.

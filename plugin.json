@@ -1,0 +1,48 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "oh-my-joy",
+  "version": "2.2.0",
+  "description": "AI says it's done. OMJ makes it prove it. One workflow for Claude Code and Codex: small tasks run through a checked playbook, risky or large ones get one critiqued plan to approve, and every run ends in a plain report with recorded evidence and resume. Figma-to-code built in.",
+  "author": {
+    "name": "Jooyoung Shin",
+    "email": "jooyoung.dev@gmail.com"
+  },
+  "repository": "https://github.com/S-jooyoung/oh-my-joy",
+  "homepage": "https://github.com/S-jooyoung/oh-my-joy",
+  "license": "MIT",
+  "keywords": [
+    "workflow",
+    "spec-driven-development",
+    "planning",
+    "code-review",
+    "verification",
+    "agentic-workflow",
+    "figma",
+    "design-to-code"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "oh-my-joy",
+        "shortDescription": "Plan, build, verify",
+        "longDescription": "Run small tasks through checked playbooks; interview a fuzzy idea or plan risky and large work with an independent critique and one approval; execute with review, verification evidence (command and exit code), plain five-part reports, and resume. Includes Figma-to-code with real browser checks.",
+        "developerName": "Jooyoung Shin",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive",
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://github.com/S-jooyoung/oh-my-joy",
+        "defaultPrompt": [
+          "Turn this concrete coding task into an implementation plan with $oh-my-joy:ralplan.",
+          "Clarify this fuzzy product idea with $oh-my-joy:deep-interview.",
+          "Run this small, bounded change and verify it with $oh-my-joy:ultragoal."
+        ],
+        "logo": "./assets/icon.svg",
+        "composerIcon": "./assets/icon.svg"
+      },
+      "onboardingSkill": "./skills/setup/SKILL.md"
+    }
+  }
+}

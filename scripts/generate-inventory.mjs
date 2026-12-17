@@ -57,7 +57,8 @@ export function buildInventory(root, files) {
     hash.update('\n');
   }
 
-  const manifestPath = path.join(root, '.claude-plugin', 'plugin.json');
+  const legacy = path.join(root, '.claude-plugin', 'plugin.json');
+  const manifestPath = existsSync(legacy) ? legacy : path.join(root, 'plugin.json');
   const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null;
 
   return {

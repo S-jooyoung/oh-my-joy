@@ -73,6 +73,18 @@ $oh-my-joy:ship "feat(api): rate limiter"
 
 Codex exposes the same six workflow entry points, two internal roles, and the shared `frontend-fundamentals` skill. The 8 Codex-only adapters stay out of Claude's command menu and model selection; the shared skill remains available on both hosts. Answer style uses project instructions, status indicators use the native Codex CLI footer, and hooks handle Codex write events. Codex App has no custom HUD slot. See the complete [host capability inventory](docs/HOST-PARITY.md).
 
+Select **Setup** after installation to open the existing workflow. Run `$oh-my-joy:setup --check` for a read-only report on the installed copy, session visibility, reviewer permissions and ignored settings.
+
+For local development, build a dedicated runtime marketplace outside the checkout. Use a separate test profile if `omj` is already registered.
+
+```bash
+npm run package:plugin -- --out "$HOME/joy-market"
+codex plugin marketplace add "$HOME/joy-market"
+codex plugin add oh-my-joy@omj
+```
+
+Only the contents of `versions/<version>/oh-my-joy` belong in a ChatGPT account package. Local installation does not publish it to your account. Cloud execution, verification and resume depend on repository access and permissions. See [environment support](docs/HOST-PARITY.md#distribution-and-access).
+
 Updating, or coming from an older version? See [Updating and upgrading](#updating-and-upgrading).
 
 ---
@@ -114,7 +126,7 @@ _A Plan-native workflow that doesn't fight your "almost always in Plan mode" hab
 | --- | --- |
 | Small and safe — one result, five files or fewer | `/oh-my-joy:ultragoal` picks a playbook, works inline, runs the checks, gets one fresh `critic` review when files changed (skipped for a change of two lines or fewer in one file), and reports |
 | Risky, two or more results, or six or more files | `/oh-my-joy:ultragoal` hands it to `/oh-my-joy:ralplan`, which plans, critiques, and stops for your one approval |
-| Fuzzy — no file to name, no criterion you could check | `/oh-my-joy:deep-interview` — short question rounds; at the end it automatically hands the requirements to `/oh-my-joy:ralplan` |
+| Fuzzy idea or a brief with open decisions | Start with `$oh-my-joy:deep-interview` in Codex or `/oh-my-joy:deep-interview` in Claude. Only unresolved choices go through the interview. The brief passes to `ralplan` automatically. |
 | You want to read the plan first | `/oh-my-joy:ralplan` — reads the code or the design, builds the plan, critiques it, and stops at the approval screen |
 
 ### Playbooks
@@ -213,6 +225,12 @@ The planned-work situations below cover larger tasks, or tasks where you want th
   → the spec, with its ## Critique, is the plan → approve → the same completion procedure
 /oh-my-joy:ship
 ```
+
+In Codex you can start directly, even with a partial @Plan brief. For example, `$oh-my-joy:deep-interview Use the inbox brief above. Compare mobile detail layouts.`
+
+OMJ can sketch the same message inline and on a separate screen, then ask what the reader should see on return. Pick an answer or describe another. Without a picker, reply by number or in your own words. For a large independent code question, Codex can run one read-only researcher alongside the conversation. Claude and constrained Codex sessions investigate inline.
+
+The [planning brief](docs/EXECUTION-HANDOFF.md#planning-brief) stays in chat as you decide. You review it together with the technical plan once. After approval, `ultragoal` records both in the existing local `.omj/goals/<slug>/brief.md`. Closed records remain available for integrity checks. A brief by itself grants no execution permission.
 
 **6. A visual defect**
 
@@ -329,7 +347,7 @@ Say verify reports a defect — the submit button clips its label at 360px. The 
 > **Read-only and execution.** `deep-interview` has no write tools or shell pre-approvals. `ralplan` reads code and design without modifying source. `ultragoal` runs planned work only after approval, and small, safe work through a playbook without one. Verification is executed and its actual exit code is recorded; tool permission settings remain under the host's control. Each workflow's canonical contract is in `commands/<name>.md`.
 
 >
-> **Auto-trigger.** The command descriptions match the most frequent real-world patterns, so the agent can route without you typing the slash command: pasting a Figma Dev Mode link ("implement this design…") routes to `/oh-my-joy:ralplan`.
+> **Auto-trigger.** Mention the skill explicitly in Codex, for example `$oh-my-joy:ralplan` with a Figma link. Automatic selection depends on the client and the visible catalog.
 
 ### Bundled agents, answer style, and opt-in extras
 
@@ -453,7 +471,7 @@ Command bodies are prompts, so "a small wording change" is a behavior change. OM
 - **`/oh-my-joy:verify` or `/oh-my-joy:ship` says "no verification command declared"** — add `verifyCommands:` to `.omj/fe-context.md` (or a `test` script to `package.json`); OMJ will not invent a command to run.
 - **The agent-team lane ran sequentially** — `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is not set (experimental, off by default), or the plan had fewer than two goals with disjoint owned files. `/oh-my-joy:setup` offers to add the flag; without it three or more disjoint goals run as subagents, otherwise inline. Teammates start with the lead's permission mode and their permission prompts appear in the lead session, so pre-approve routine commands before spawning.
 - **The answer style did not change anything** — start a new session. In Claude Code, check **Output style** in `/config`. In Codex, check the effective project instruction file links `.omj/answer-style.md`; an existing `AGENTS.override.md` takes precedence over `AGENTS.md`.
-- **Codex says skill descriptions were shortened** — Codex loads every skill's name and description before selecting a full `SKILL.md`, so a large combined catalog can exceed its initial-list budget. Start a fresh thread after updating OMJ. If the warning persists, diagnose the enabled source, installed cache, native `skills/list`, and the CLI or App session separately; then disable only selected nonessential external skills or compare a confirmed-low catalog budget. See the [Codex skill-catalog diagnosis](docs/CODEX-SETUP.md#diagnose-a-shortened-skill-catalog) and the [official skill loading model](https://developers.openai.com/codex/skills/).
+- **Codex says skill descriptions were shortened** — Codex CLI 0.176.0 and later omit descriptions from the initial list by default. Omission alone is normal. An explicit shortening warning indicates catalog pressure. Start a fresh thread after updating OMJ. If the warning persists, diagnose the enabled source, installed cache, native `skills/list`, and the CLI or App session separately; then disable only selected nonessential external skills or compare a confirmed-low catalog budget. See the [Codex skill-catalog diagnosis](docs/CODEX-SETUP.md#diagnose-a-shortened-skill-catalog) and the [official skill loading model](https://developers.openai.com/codex/skills/).
 - **Figma not connected / no permission** — `This figma file could not be accessed` is handled gracefully. Open the Figma desktop app, put the target file in the active tab, and retry. Variable/node access requires edit permission — duplicate viewer-shared files and use the copy's URL.
 - **Baseline comparison not happening** — Figma asset URLs expire after ~7 days; re-run `/oh-my-joy:ralplan` to refresh the spec's baseline provenance. Cross-session comparison relies on the PNGs in `.omj/baselines/` (gitignore recommended); the PNG is first created only when `/oh-my-joy:verify` runs in the same session as `ralplan`.
 - **`/oh-my-joy:ralplan` asked me a question before showing the plan** — the critic found a decision only you can make (a target that does not exist, a criterion nobody can check). Answer once and the spec folds it in; after approval nothing asks.
@@ -465,7 +483,7 @@ Command bodies are prompts, so "a small wording change" is a behavior change. OM
 
 ### Updating and upgrading
 
-> **Updates** ship when a release (version bump) lands on `main` — merged features don't reach existing installs until the version string changes. In Claude Code, run `/plugin update oh-my-joy@omj`, then `/reload-plugins`. In Codex, run `codex plugin marketplace upgrade omj` followed by `codex plugin add oh-my-joy@omj`. Start a new session/thread after either update.
+> **Updates** ship when a release (version bump) lands on `main` — merged features don't reach existing installs until the version string changes. In Claude Code, run `/plugin update oh-my-joy@omj`, then `/reload-plugins`. In Codex, run `codex plugin marketplace upgrade omj` for Git sources only. For generated local packages build the new version into the registered root. Then run `codex plugin add oh-my-joy@omj`. Start a new session/thread after either update.
 >
 > **Upgrading from v1.5?** 2.0 removes four commands:
 >
@@ -524,7 +542,7 @@ npm run validate-plugin  # manifest + frontmatter conformance
 npm run eval             # behavioral eval cases (costs tokens; needs a logged-in claude)
 ```
 
-To try your change as a real plugin, use `/plugin marketplace add <path to your clone>` then `/plugin install oh-my-joy@omj` in Claude Code, or `codex plugin marketplace add <path to your clone>` then `codex plugin add oh-my-joy@omj` in Codex. Start a new session/thread after installation.
+To try your change as a real plugin, use `/plugin marketplace add <path to your clone>` then `/plugin install oh-my-joy@omj` in Claude Code, or follow the local package instructions above in Codex. Start a new session/thread after installation.
 
 Three things worth knowing before your first PR: a feature is incomplete until **README (both languages), CHANGELOG, and — if a principle moved — `docs/PRINCIPLES.md`** change in the same commit; `allowed-tools` must never declare a tool the command body does not call; and a change to what a command promises adds or updates its eval case. All three are test-enforced or checklist-enforced. The full guide is [CONTRIBUTING.md](CONTRIBUTING.md).
 

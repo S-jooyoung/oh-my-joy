@@ -91,7 +91,19 @@ function makeFixture(mutate = () => {}) {
     extraFiles: {},
   };
 
+  const icon = './assets/icon.svg';
+  const settings = {
+    onboardingSkill: './skills/setup/SKILL.md',
+    interface: { shortDescription: 'Plan, build, verify', logo: icon, composerIcon: icon },
+  };
+  Object.assign(tree.codexPlugin, structuredClone(settings));
+  tree.portable = {
+    $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+    ...tree.plugin, extensions: { 'com.openai': settings },
+  };
+  tree.extraFiles['assets/icon.svg'] = '<svg/>';
   mutate(tree);
+  writeFileSync(path.join(root, 'plugin.json'), JSON.stringify(tree.portable));
 
   mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
   writeFileSync(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify(tree.plugin, null, 2));
@@ -151,6 +163,27 @@ describe('validate-plugin: accepts a conforming plugin', () => {
 });
 
 describe('validate-plugin: manifest violations', () => {
+  for (const field of ['hooks', 'apps', 'mcpServers']) {
+    it(`rejects compatibility-only ${field}`, () => {
+      assertRejects(t => { t.codexPlugin[field] = './templates/codex/hooks.json'; }, new RegExp(`unknown field "${field}"`));
+    });
+  }
+
+  it('rejects inconsistent portable metadata', () => {
+    assertRejects(t => { t.portable.version = '1.2.3'; }, /portable.*version/);
+    assertRejects(t => { t.codexPlugin.interface.shortDescription = 'Different'; }, /interface mismatch/);
+    assertRejects(t => { t.portable.skills = './skills/'; }, /unknown field "skills"/);
+  });
+
+  it('rejects invalid presentation paths and oversized subtitles on both surfaces', () => {
+    for (const [key, value] of [['logo', '../outside.svg'], ['shortDescription', 'x'.repeat(31)], ['composerIcon', './assets/missing.svg']]) {
+      assertRejects(t => {
+        for (const settings of [t.codexPlugin, t.portable.extensions['com.openai']]) settings.interface[key] = value;
+      }, new RegExp(key));
+    }
+    assertRejects(t => { t.portable.extensions['com.openai'].onboardingSkill = './skills/ship/SKILL.md'; }, /onboardingSkill/);
+  });
+
   it('rejects an unknown plugin.json field', () => {
     assertRejects((t) => { t.plugin.keywordz = ['typo']; }, /unknown field "keywordz"/);
   });

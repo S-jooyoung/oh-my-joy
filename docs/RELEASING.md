@@ -35,6 +35,7 @@ The cut must change exactly these paths:
 .codex-plugin/plugin.json
 CHANGELOG.md
 package.json
+plugin.json
 ```
 
 Compare `git diff --name-only` with that list and stop on any extra or missing path. Review the actual diff and confirm:
@@ -49,13 +50,13 @@ Run `git diff --check`, `npm test`, and `npm run validate-plugin`. For every cha
 
 ## 3. Commit and release PR
 
-Stage the five explicit paths above, never `git add -A` or `git add .`. Re-read the staged name list and diff, then commit `chore(release): vX.Y.Z` without AI attribution or hook bypass. Push the release branch normally; never force-push.
+Stage the six explicit paths above, never `git add -A` or `git add .`. Re-read the staged name list and diff, then commit `chore(release): vX.Y.Z` without AI attribution or hook bypass. Push the release branch normally; never force-push.
 
 Open a PR with the same title. Its body includes the released CHANGELOG section, exact changed files, test/eval/validation evidence, and the fact that `release-tag.yml` creates the tag and GitHub Release after merge. Read the PR back and record:
 
 - canonical PR URL and number;
 - base `main`, head `release/vX.Y.Z`, and head SHA equal to the local commit;
-- the five expected changed paths and no others.
+- the six expected changed paths and no others.
 
 `--pr-only` ends here with that evidence.
 
@@ -82,7 +83,7 @@ Pull local `main` with `--ff-only` and confirm it contains the merge commit befo
 
 Refresh only hosts that are already installed on this machine. Do not install a new host or convert marketplace source types as part of a release.
 
-Local-directory marketplaces can copy ignored non-runtime artifacts such as `evals/results/`. Compare the source directory inventory with the tracked release inventory before refreshing. Temporarily relocate only confirmed untracked artifacts outside the source, preserve them, and restore them after the refresh even when it fails. Keep release evidence intact; do not hide unexpected cache files by excluding them from the integrity calculation. Root operational directories are excluded by the inventory helper, while nested shipped fixtures remain included.
+Legacy whole-checkout local marketplaces can copy ignored non-runtime artifacts such as `evals/results/`. Compare the source directory inventory with the tracked release inventory before refreshing. Temporarily relocate only confirmed untracked artifacts outside the source, preserve them, and restore them after the refresh even when it fails. Keep release evidence intact; do not hide unexpected cache files by excluding them from the integrity calculation. Root operational directories are excluded by the inventory helper, while nested shipped fixtures remain included.
 
 ### Claude Code
 
@@ -105,10 +106,21 @@ Repo-local maintainer skills are discovered canonically from `.agents/skills/`; 
 codex plugin list --marketplace omj --json
 ```
 
-For an installed copy, use the CLI 0.153.4 contract:
+Read the marketplace source from the scoped listing. Use the installed path returned by plugin add and confirm it under section 6. Keep the original source type.
+
+- Git source only: run the upgrade below.
+- Legacy local checkout: skip marketplace upgrade. Confirm the registered source is at the verified release, then refresh the plugin directly. Report copied operational directories separately, even when the release hash matches.
+- Generated local marketplace: from a clean checkout of the verified tag, run `npm run package:plugin -- --out <registered-marketplace-root>`. Verify the candidate before refreshing. The root stays fixed. A failed package build leaves its prior catalog intact. If installation fails after switching the catalog, rebuild from the previous verified tag into that same root and refresh the previous version. Do not remove installed caches.
+
+For Git only:
 
 ```text
 codex plugin marketplace upgrade omj --json
+```
+
+For all three sources:
+
+```text
 codex plugin add oh-my-joy@omj --json
 codex plugin list --marketplace omj --json
 ```
@@ -117,14 +129,18 @@ Codex has no `plugin install` or `plugin update` subcommand. `plugin add` instal
 
 ## 6. Verify installed content
 
-Version equality alone does not prove the same contents are installed. For Claude Code, take the exact cache path from `installed_plugins.json`. For Codex, take the marketplace, plugin ID, and version from the scoped JSON readback, then require exactly one matching directory under `$CODEX_HOME/plugins/cache/<marketplace>/<plugin>/<version>` when `CODEX_HOME` is set, otherwise `~/.codex/plugins/cache/<marketplace>/<plugin>/<version>`; zero or multiple matches are a blocker, not permission to guess. For each installed host:
+Version equality alone does not prove the same contents are installed. For Claude Code, take the exact cache path from `installed_plugins.json`. For Codex, take the marketplace, plugin ID, and version from the scoped JSON readback, then require exactly one matching directory under `$CODEX_HOME/plugins/cache/<marketplace>/<plugin>/<version>` when `CODEX_HOME` is set, otherwise `~/.codex/plugins/cache/<marketplace>/<plugin>/<version>`; zero or multiple matches are a blocker, not permission to guess. Select the verification path by the **registered source**, never by which hash happens to match.
+
+For the generated Codex marketplace, first check the clean tag checkout with `node scripts/generate-inventory.mjs` against the published Content hash. From that checkout, use `node scripts/package-plugin.mjs verify --dir <exact-cache-directory>`. This recomputes the expected runtime subset from the trusted sources and checks every installed path and byte, including unexpected hidden files and links. Require the expected version and name, and save both hashes with their distinct scopes. The unpackaged repository hash cannot describe a runtime subset. A development checkout only proves correspondence to that checkout.
+
+For whole-checkout installations (Claude Code, Git and legacy local Codex):
 
 1. Resolve the exact cache directory from that host's installation metadata and the rule above.
-2. Confirm both manifests and the required released workflow files exist there.
+2. Confirm the manifests and required workflow files shipped by that tag exist there.
 3. Run `node scripts/generate-inventory.mjs --dir <exact-cache-directory>`.
 4. Require its plugin name and version to equal the Release and its `sha256` to equal the Release `Content hash`.
 
-If the version matches but the hash or required files differ, the install is stale or contaminated; do not report success. If cache contents match but the current session lacks a new command/skill, the session is stale. Restart Claude Code after its update. Start a new Codex session after plugin or repo-local skill changes; Codex may discover skill edits automatically, but a new session is the reliable post-release proof boundary.
+If the version matches but the applicable hash or required files differ, the install is stale or contaminated; do not report success. If cache contents match but the current session lacks a new command/skill, the session is stale. Restart Claude Code after its update. Start a new Codex session after plugin or repo-local skill changes; Codex may discover skill edits automatically, but a new session is the reliable post-release proof boundary.
 
 After restart/new session, verify one released surface is discoverable in each installed host. This is a readback check, not another installation mutation.
 

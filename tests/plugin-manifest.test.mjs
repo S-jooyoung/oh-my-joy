@@ -130,9 +130,8 @@ describe('marketplace.json', () => {
     const entry = marketplace.plugins.find((p) => p.name === plugin.name);
     assert.ok(entry, `marketplace.json has no entry for ${plugin.name}`);
 
-    // The version lives in four places. Checking one lets the other three
-    // quietly diverge.
     const surfaces = [
+      ['portable version', readJson('plugin.json').version],
       ['marketplace.plugins[].version', entry.version],
       ['marketplace top-level version', marketplace.version],
       ['Codex plugin version', codexPlugin.version],

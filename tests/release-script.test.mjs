@@ -4,7 +4,7 @@
  *
  * The script's contract is threefold:
  *   ① finalizing [Unreleased] is a deterministic structural transform — no prose is created or summarized
- *   ② the 5-occurrence version replacement rejects without writing anything when occurrence counts mismatch
+ *   ② the 6-occurrence version replacement rejects without writing anything when occurrence counts mismatch
  *   ③ a CHANGELOG in inconsistent state (link-definition drift, empty skeleton) rejects the cut itself
  */
 import { describe, it, after } from 'node:test';
@@ -67,6 +67,7 @@ function makeFixture({ changelog = FIXTURE_CHANGELOG, version = '0.1.0' } = {}) 
     path.join(root, '.codex-plugin/plugin.json'),
     `${JSON.stringify({ name: 't', version, skills: './skills/' }, null, 2)}\n`,
   );
+  writeFileSync(path.join(root, 'plugin.json'), JSON.stringify({ name: 't', version }, null, 2));
   writeFileSync(path.join(root, 'package.json'), `${JSON.stringify({ name: 't', version, private: true }, null, 2)}\n`);
   return root;
 }
@@ -96,6 +97,7 @@ describe('release cut — normal transform', () => {
         '  .codex-plugin/plugin.json',
         '  CHANGELOG.md',
         '  package.json',
+        '  plugin.json',
         'release: next: follow docs/RELEASING.md section 2 from the existing release branch',
         '',
       ].join('\n'),
@@ -124,7 +126,7 @@ describe('release cut — normal transform', () => {
     assert.match(src, /^\[0\.2\.0\]: https:\/\/github\.com\/x\/y\/compare\/v0\.1\.0\.\.\.v0\.2\.0$/m);
   });
 
-  it('bumps all five version occurrences', () => {
+  it('bumps all six version occurrences', () => {
     const plugin = JSON.parse(readFileSync(path.join(root, '.claude-plugin/plugin.json'), 'utf8'));
     const codexPlugin = JSON.parse(readFileSync(path.join(root, '.codex-plugin/plugin.json'), 'utf8'));
     const marketplace = JSON.parse(readFileSync(path.join(root, '.claude-plugin/marketplace.json'), 'utf8'));
@@ -134,6 +136,7 @@ describe('release cut — normal transform', () => {
     assert.equal(marketplace.version, '0.2.0');
     assert.equal(marketplace.plugins[0].version, '0.2.0');
     assert.equal(pkg.version, '0.2.0');
+    assert.equal(JSON.parse(readFileSync(path.join(root, 'plugin.json'))).version, '0.2.0');
   });
 });
 

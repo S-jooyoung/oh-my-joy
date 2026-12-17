@@ -5,6 +5,7 @@ OMJ supports both hosts from one repository. Workflow names alone are insufficie
 | Capability | Claude Code | Codex | Contract / validation |
 | --- | --- | --- | --- |
 | Interview, plan, execution/resume | `commands/deep-interview.md`, `ralplan.md`, `ultragoal.md` | matching `skills/*/SKILL.md` adapters | Shared command contracts and goal-state tests |
+| [Planning brief](EXECUTION-HANDOFF.md#planning-brief) | Inline read-only research with the existing question tool | Use an available picker or numbered text. Allow one native read-only researcher for substantial independent work within capacity. | Both retain settled answers, compare alternatives in chat, accept an optional @Plan brief and present one combined plan. See [capability checks](CODEX-SETUP.md#planning-capabilities). |
 | Verification, shipping, setup | matching `commands/*.md` | all three matching adapters | Every adapter routes to the canonical contract or an explicit host mapping |
 | Implementer, critic | `agents/*.md`; with Agent Teams on, implementers run as teammates on the shared task list and close tasks with an `evidence:` line through `TaskUpdate` | two internal role skills, dispatched through available native agent roles; no shared task list, so the evidence line comes back in the completion message | Each adapter reads its shared agent contract |
 | Agent lifecycle | exploration subagents spawn without `name` by default; `ralplan` before its approval screen, `ultragoal` at close, and `ship` before verification list the session's agents with `ListAgents` and stop finished teammates with `TaskStop`, leaving peer sessions untouched | every native subagent is retired once its result is read; the same three points confirm none of this session's remains | `tests/workflow-contracts.test.mjs`; `CLAUDE_ONLY_CODEX_TOKENS` keeps `TaskStop` and `ListAgents` out of Codex adapters |
@@ -33,11 +34,25 @@ The two maintainer skills are repository-local: native `skills/list` reports `sc
 - The Codex hook adapter translates the current `tool_input.command` payload; copying Claude's `file_path` implementation alone did not produce warnings.
 - Release output no longer suggests a second branch creation or broad staging. Inventory hashes exclude runtime state so it cannot masquerade as changed released content.
 
+## Distribution and access
+
+The [portable OpenAI package](https://developers.openai.com/plugins/build/plugins) and the compatibility manifest expose the same interface and opt-in setup action. The local marketplace serves a versioned runtime subset. Claude continues to use the original marketplace and commands. [Release verification](RELEASING.md#6-verify-installed-content) checks each installation against its source.
+
+| Capability | Local Codex | ChatGPT Cloud |
+| --- | --- | --- |
+| Interview and brief | Use available picker or text | Requires account installation and supported skills. Use supplied material when no repository is available. |
+| Technical plan | Inspect the working tree | Verify against accessible sources only. Identify unanswered questions. |
+| Implementation and verification | Requires tools, Git, Node.js and permissions | Depends on the running environment and its permissions. Local tools and credentials do not travel with the plugin. |
+| Resume | Requires the original checkout and ledger | Unavailable without access to the same checkout and evidence. |
+| Independent review | Check effective instructions and available reviewer separately | A missing or prohibited reviewer leaves planned work open. |
+
+The local installation does not register a plugin with an account. A separate upload uses only the inner plugin folder and still requires host testing. See [OpenAI environment boundaries](https://learn.chatgpt.com/docs/plugins).
+
 ## Runtime boundaries
 
 [Codex project skills](https://learn.chatgpt.com/ko-KR/docs/build-skills) use `.agents/skills/`. The plugin's own published skills remain under the manifest's `skills/` directory; no duplicate maintainer copy is added under `.codex/skills/`.
 
-Claude discovers plugin commands and skills through separate component paths. The canonical `skills/` root therefore stays in place for Codex, while its 9 host-only adapters use both Claude discovery controls: `user-invocable: false` removes them from the command menu and `disable-model-invocation: true` prevents model selection. The shared `frontend-fundamentals` skill omits both flags. Setting only one flag leaves the other exposure path open; relocating the root would change the existing Codex manifest and relative references, and adding another manifest skills path is additive rather than a replacement. See Claude's [skill frontmatter](https://code.claude.com/docs/en/skills#frontmatter-reference) and [plugin component path](https://code.claude.com/docs/en/plugins-reference#component-path-fields) references.
+Claude discovers plugin commands and skills through separate component paths. The canonical `skills/` root therefore stays in place for Codex, while its 8 host-only adapters use both Claude discovery controls: `user-invocable: false` removes them from the command menu and `disable-model-invocation: true` prevents model selection. The shared `frontend-fundamentals` skill omits both flags. Setting only one flag leaves the other exposure path open; relocating the root would change the existing Codex manifest and relative references, and adding another manifest skills path is additive rather than a replacement. See Claude's [skill frontmatter](https://code.claude.com/docs/en/skills#frontmatter-reference) and [plugin component path](https://code.claude.com/docs/en/plugins-reference#component-path-fields) references.
 
 [Codex hooks](https://learn.chatgpt.com/docs/hooks) and [project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) supply the supported equivalents for event advice and response conventions. Hooks are advisory, or an opt-in gate that a project declares, not exhaustive enforcement; unknown shell writes and unsupported event paths are not guessed. [Codex setup](CODEX-SETUP.md) defines the exact copied files and opt-in registration.
 
